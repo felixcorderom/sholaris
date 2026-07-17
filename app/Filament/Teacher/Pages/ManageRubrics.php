@@ -1,0 +1,328 @@
+<?php
+
+namespace App\Filament\Teacher\Pages;
+
+use App\Models\AcademicYear;
+use App\Models\EvaluationRubric;
+use App\Models\Semester;
+use App\Models\Subject;
+use App\Support\CurrentSchool;
+use Filament\Forms;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Forms\Set;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class ManageRubrics extends Page implements HasForms
+{
+    use InteractsWithForms;
+
+    protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
+
+    protected static ?string $navigationLabel = 'Componentes Calificación';
+
+    protected static ?string $navigationGroup = 'Registro Académico';
+
+    protected static ?string $title = 'Componentes de Calificación';
+
+    protected static ?int $navigationSort = 10;
+
+    protected static string $view = 'filament.teacher.pages.manage-rubrics';
+
+    /**
+     * Fixed rubric categories, in the order they must appear and be saved.
+     *
+     * @var array<string, string>
+     */
+    private const COMPONENTS = [
+        'trabajo_cotidiano' => 'Trabajo Cotidiano',
+        'tareas' => 'Tareas',
+        'pruebas' => 'Pruebas',
+        'asistencia' => 'Asistencia',
+        'proyectos' => 'Proyectos',
+    ];
+
+    public ?array $data = [];
+
+    public function mount(): void
+    {
+        $this->form->fill(array_merge(
+            [
+                'academic_year_id' => null,
+                'subject_name' => null,
+                'section_course_ids' => [],
+            ],
+            array_fill_keys(array_keys(self::COMPONENTS), 0),
+            ['passing_grade' => 70],
+        ));
+    }
+
+    public function form(Form $form): Form
+    {
+        $schoolId = app(CurrentSchool::class)->id();
+        $teacherId = Auth::id();
+
+        $academicYears = AcademicYear::where('school_id', $schoolId)
+            ->orderByDesc('start_date')
+            ->pluck('name', 'id');
+
+        $subjectNames = Subject::where('teacher_id', $teacherId)
+            ->where('school_id', $schoolId)
+            ->whereNotNull('course_id')
+            ->orderBy('name')
+            ->distinct()
+            ->pluck('name', 'name');
+
+        return $form
+            ->schema([
+                Forms\Components\Section::make('Seleccionar Materia y Secciones')
+                    ->icon('heroicon-o-academic-cap')
+                    ->schema([
+                        Forms\Components\Select::make('academic_year_id')
+                            ->label('Curso Lectivo')
+                            ->options($academicYears)
+                            ->required()
+                            ->searchable()
+                            ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('section_course_ids', [])),
+                        Forms\Components\Select::make('subject_name')
+                            ->label('Asignatura')
+                            ->options($subjectNames)
+                            ->required()
+                            ->searchable()
+                            ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('section_course_ids', [])),
+                        Forms\Components\CheckboxList::make('section_course_ids')
+                            ->label('Sección')
+                            ->options(function (Get $get) use ($schoolId, $teacherId) {
+                                $name = $get('subject_name');
+                                if (! $name) {
+                                    return [];
+                                }
+
+                                return Subject::where('teacher_id', $teacherId)
+                                    ->where('school_id', $schoolId)
+                                    ->where('name', $name)
+                                    ->whereNotNull('course_id')
+                                    ->with('course')
+                                    ->get()
+                                    ->pluck('course.display_name', 'course_id');
+                            })
+                            ->columns(2)
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(fn (Get $get, Set $set) => $this->loadExisting($get, $set))
+                            ->helperText('Selecciona una o varias secciones. Los componentes se aplicarán a todas las que marques al guardar.'),
+                    ])->columns(2),
+
+                Forms\Components\Section::make('Componentes de Calificación')
+                    ->icon('heroicon-o-clipboard-document-list')
+                    ->schema([
+                        Forms\Components\TextInput::make('trabajo_cotidiano')
+                            ->label('% Trabajo Cotidiano')
+                            ->numeric()->minValue(0)->maxValue(100)->required()
+                            ->live(onBlur: true)->suffix('%'),
+                        Forms\Components\TextInput::make('tareas')
+                            ->label('% Tareas')
+                            ->numeric()->minValue(0)->maxValue(100)->required()
+                            ->live(onBlur: true)->suffix('%'),
+                        Forms\Components\TextInput::make('pruebas')
+                            ->label('% Pruebas')
+                            ->numeric()->minValue(0)->maxValue(100)->required()
+                            ->live(onBlur: true)->suffix('%'),
+                        Forms\Components\TextInput::make('asistencia')
+                            ->label('% Asistencia')
+                            ->numeric()->minValue(0)->maxValue(100)->required()
+                            ->live(onBlur: true)->suffix('%'),
+                        Forms\Components\TextInput::make('proyectos')
+                            ->label('% Proyectos')
+                            ->numeric()->minValue(0)->maxValue(100)->required()
+                            ->live(onBlur: true)->suffix('%'),
+                        Forms\Components\Placeholder::make('total')
+                            ->label('% Total')
+                            ->content(function (Get $get) {
+                                $total = collect(array_keys(self::COMPONENTS))
+                                    ->sum(fn ($field) => (float) ($get($field) ?? 0));
+
+                                return number_format($total, 2).'%';
+                            }),
+                        Forms\Components\TextInput::make('passing_grade')
+                            ->label('Nota de Aprobación')
+                            ->numeric()->minValue(0)->maxValue(100)->required(),
+                    ])->columns(2),
+            ])
+            ->statePath('data');
+    }
+
+    private function loadExisting(Get $get, Set $set): void
+    {
+        foreach (array_keys(self::COMPONENTS) as $field) {
+            $set($field, 0);
+        }
+        $set('passing_grade', 70);
+
+        $courseIds = $get('section_course_ids') ?? [];
+        $academicYearId = $get('academic_year_id');
+        $subjectName = $get('subject_name');
+
+        if (count($courseIds) !== 1 || ! $academicYearId || ! $subjectName) {
+            return;
+        }
+
+        $schoolId = app(CurrentSchool::class)->id();
+        $courseId = $courseIds[0];
+
+        $subject = Subject::where('teacher_id', Auth::id())
+            ->where('school_id', $schoolId)
+            ->where('course_id', $courseId)
+            ->where('name', $subjectName)
+            ->first();
+
+        if (! $subject) {
+            return;
+        }
+
+        $semesterIds = Semester::where('academic_year_id', $academicYearId)
+            ->where('school_id', $schoolId)
+            ->pluck('id');
+
+        $existing = EvaluationRubric::where('course_id', $courseId)
+            ->where('subject_id', $subject->id)
+            ->whereIn('semester_id', $semesterIds)
+            ->get()
+            ->keyBy('name');
+
+        if ($existing->isEmpty()) {
+            return;
+        }
+
+        foreach (self::COMPONENTS as $field => $rubricName) {
+            if ($existing->has($rubricName)) {
+                $set($field, (float) $existing[$rubricName]->percentage);
+            }
+        }
+
+        $set('passing_grade', (float) $existing->first()->passing_grade);
+    }
+
+    public function save(): void
+    {
+        $data = $this->form->getState();
+
+        $courseIds = $data['section_course_ids'] ?? [];
+        $academicYearId = $data['academic_year_id'] ?? null;
+        $subjectName = $data['subject_name'] ?? null;
+
+        if (empty($courseIds) || ! $academicYearId || ! $subjectName) {
+            Notification::make()
+                ->danger()
+                ->title('Datos incompletos')
+                ->body('Selecciona curso lectivo, materia y al menos una sección.')
+                ->send();
+
+            return;
+        }
+
+        $components = [];
+        foreach (self::COMPONENTS as $field => $rubricName) {
+            $components[$rubricName] = (float) $data[$field];
+        }
+
+        $total = array_sum($components);
+        if (abs($total - 100) > 0.01) {
+            Notification::make()
+                ->danger()
+                ->title('Error en porcentajes')
+                ->body("La suma de los porcentajes es {$total}%. Debe ser exactamente 100%.")
+                ->send();
+
+            return;
+        }
+
+        $schoolId = app(CurrentSchool::class)->id();
+        $passingGrade = (float) $data['passing_grade'];
+        $teacherId = Auth::id();
+
+        $semesterIds = Semester::where('academic_year_id', $academicYearId)
+            ->where('school_id', $schoolId)
+            ->pluck('id');
+
+        if ($semesterIds->isEmpty()) {
+            Notification::make()
+                ->danger()
+                ->title('Sin semestres')
+                ->body('El curso lectivo seleccionado no tiene semestres configurados.')
+                ->send();
+
+            return;
+        }
+
+        $savedSections = 0;
+
+        DB::transaction(function () use ($courseIds, $semesterIds, $subjectName, $components, $passingGrade, $schoolId, $teacherId, &$savedSections) {
+            foreach ($courseIds as $courseId) {
+                $courseId = (int) $courseId;
+
+                $subject = Subject::where('teacher_id', $teacherId)
+                    ->where('school_id', $schoolId)
+                    ->where('course_id', $courseId)
+                    ->where('name', $subjectName)
+                    ->first();
+
+                if (! $subject) {
+                    continue;
+                }
+
+                foreach ($semesterIds as $semesterId) {
+                    $sortOrder = 0;
+                    foreach ($components as $name => $percentage) {
+                        $identity = [
+                            'course_id' => $courseId,
+                            'semester_id' => $semesterId,
+                            'subject_id' => $subject->id,
+                            'name' => $name,
+                        ];
+
+                        // A component left at 0% means "not used" — drop any
+                        // previously saved rubric for it instead of trying to
+                        // persist a 0% row (rubrics must be > 0%).
+                        if ($percentage <= 0) {
+                            EvaluationRubric::where($identity)->delete();
+
+                            continue;
+                        }
+
+                        EvaluationRubric::updateOrCreate($identity, [
+                            'percentage' => $percentage,
+                            'passing_grade' => $passingGrade,
+                            'sort_order' => $sortOrder++,
+                        ]);
+                    }
+                }
+
+                $savedSections++;
+            }
+        });
+
+        if ($savedSections === 0) {
+            Notification::make()
+                ->danger()
+                ->title('Acceso denegado')
+                ->body('No tienes acceso a ninguna de las secciones seleccionadas.')
+                ->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->success()
+            ->title('Componentes guardados')
+            ->body("Se guardaron los componentes de calificación para {$savedSections} sección(es).")
+            ->send();
+    }
+}

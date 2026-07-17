@@ -1,0 +1,366 @@
+<?php
+
+namespace App\Filament\Teacher\Pages;
+
+use App\Models\AttendanceRecord;
+use App\Models\Semester;
+use App\Models\Student;
+use App\Models\Subject;
+use App\Support\CurrentSchool;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Illuminate\Support\Facades\Auth;
+
+class TakeAttendance extends Page
+{
+    protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
+
+    protected static ?string $navigationLabel = 'Registro Asistencia Diaria';
+
+    protected static ?string $navigationGroup = 'Registro Académico';
+
+    protected static ?string $title = 'Registro Asistencia Diaria';
+
+    protected static ?int $navigationSort = 20;
+
+    protected static string $view = 'filament.teacher.pages.take-attendance';
+
+    // ── Filters ────────────────────────────────────────────────
+    public ?int $subjectId = null;
+
+    public ?int $courseId = null;
+
+    public string $date = '';
+
+    public ?int $semesterId = null;
+
+    public ?int $lessons = null;
+
+    // ── Table data ─────────────────────────────────────────────
+    public array $students = [];
+
+    public array $records = [];
+
+    public array $fieldStatus = [];  // [studentId][field] => 'db'|'new'|'modified'|'saved'|'error'
+
+    public array $netTardias = [];  // [studentId] => tardías injustificadas netas acumuladas
+
+    // ── Select options ─────────────────────────────────────────
+    public array $subjectOptions = [];
+
+    public array $semesterOptions = [];
+
+    public string $courseName = '';
+
+    // ── Mount ──────────────────────────────────────────────────
+    public function mount(): void
+    {
+        $teacher = Auth::user();
+        $schoolId = app(CurrentSchool::class)->id();
+
+        $this->subjectOptions = Subject::where('teacher_id', $teacher->id)
+            ->where('school_id', $schoolId)
+            ->with('course')
+            ->get()
+            ->mapWithKeys(fn ($s) => [
+                $s->id => $s->name.($s->course ? ' — '.$s->course->name : ''),
+            ])
+            ->toArray();
+
+        $this->semesterOptions = Semester::when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->orderByDesc('start_date')
+            ->pluck('name', 'id')
+            ->toArray();
+
+        $this->date = now()->toDateString();
+        $this->semesterId = Semester::when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+            ->where('is_active', true)
+            ->value('id');
+    }
+
+    // ── Livewire hooks ─────────────────────────────────────────
+    // ── Lifecycle: mark field modified in real-time ────────────
+    public function updatedRecords(mixed $value, string $key): void
+    {
+        // key format: "studentId.fieldName"
+        $parts = explode('.', $key, 2);
+        if (count($parts) === 2) {
+            $sid = (int) $parts[0];
+            $field = $parts[1];
+            if (isset($this->fieldStatus[$sid][$field])) {
+                $this->fieldStatus[$sid][$field] = 'modified';
+            }
+        }
+    }
+
+    public function updatedSubjectId(?int $value): void
+    {
+        if (! $value) {
+            $this->courseId = null;
+            $this->courseName = '';
+            $this->students = [];
+            $this->records = [];
+
+            return;
+        }
+
+        $subject = Subject::with('course')
+            ->where('teacher_id', Auth::id())
+            ->where('school_id', app(CurrentSchool::class)->id())
+            ->find($value);
+
+        if (! $subject) {
+            abort(403);
+        }
+
+        $this->courseId = $subject?->course_id;
+        $this->courseName = $subject?->course?->name ?? '';
+        $this->loadAttendance();
+    }
+
+    public function updatedDate(): void
+    {
+        if ($this->subjectId) {
+            $this->loadAttendance();
+        }
+    }
+
+    public function updatedSemesterId(): void
+    {
+        if ($this->subjectId) {
+            $this->loadAttendance();
+        }
+    }
+
+    public function updatedLessons(): void
+    {
+        // Re-save all already-saved records with new lesson count
+        if (! $this->subjectId || ! $this->date || ! $this->lessons) {
+            return;
+        }
+
+        AttendanceRecord::where('subject_id', $this->subjectId)
+            ->where('teacher_id', Auth::id())
+            ->where('school_id', app(CurrentSchool::class)->id())
+            ->where('date', $this->date)
+            ->update(['lessons' => $this->lessons]);
+    }
+
+    // ── Data loading ───────────────────────────────────────────
+    public function loadAttendance(): void
+    {
+        $this->students = [];
+        $this->records = [];
+        $this->fieldStatus = [];
+        $this->netTardias = [];
+        $this->lessons = null;
+
+        if (! $this->subjectId || ! $this->courseId || ! $this->date) {
+            return;
+        }
+
+        $students = Student::where('course_id', $this->courseId)
+            ->where('school_id', app(CurrentSchool::class)->id())
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get();
+
+        $existing = AttendanceRecord::where('subject_id', $this->subjectId)
+            ->where('teacher_id', Auth::id())
+            ->where('school_id', app(CurrentSchool::class)->id())
+            ->where('date', $this->date)
+            ->get()
+            ->keyBy('student_id');
+
+        $this->netTardias = AttendanceRecord::getNetTardiasInjustificadasBatch(
+            $students->pluck('id')->all(), $this->subjectId, $this->semesterId
+        );
+
+        foreach ($students as $student) {
+            $rec = $existing->get($student->id);
+
+            if ($rec) {
+                $this->lessons = $rec->lessons;
+            }
+
+            $this->students[] = [
+                'id' => $student->id,
+                'name' => $student->last_name.', '.$student->first_name,
+            ];
+
+            $this->records[$student->id] = [
+                'ausencia_injustificada' => $rec?->ausencia_injustificada ?? 0,
+                'ausencia_justificada' => $rec?->ausencia_justificada ?? 0,
+                'tardia_injustificada' => $rec?->tardia_injustificada ?? 0,
+                'tardia_justificada' => $rec?->tardia_justificada ?? 0,
+                'escape' => $rec?->escape ?? 0,
+                'comments' => $rec?->comments ?? '',
+            ];
+
+            $initialStatus = $rec ? 'db' : 'new';
+            $this->fieldStatus[$student->id] = array_fill_keys(
+                ['ausencia_injustificada', 'ausencia_justificada', 'tardia_injustificada', 'tardia_justificada', 'escape', 'comments'],
+                $initialStatus
+            );
+        }
+    }
+
+    // ── Save per-student record ────────────────────────────────
+    public function saveField(int $studentId): void
+    {
+        if (! $this->subjectId || ! $this->courseId || ! $this->date) {
+            return;
+        }
+        if (! isset($this->records[$studentId])) {
+            return;
+        }
+        if (! $this->lessons) {
+            Notification::make()
+                ->title('Selecciona la cantidad de lecciones')
+                ->body('Debes indicar cuántas lecciones tuvo el día antes de guardar asistencia.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        try {
+            $schoolId = app(CurrentSchool::class)->id();
+            $hasAccess = Subject::whereKey($this->subjectId)
+                ->where('course_id', $this->courseId)
+                ->where('teacher_id', Auth::id())
+                ->where('school_id', $schoolId)
+                ->exists()
+                && Student::whereKey($studentId)
+                    ->where('course_id', $this->courseId)
+                    ->where('school_id', $schoolId)
+                    ->exists();
+
+            abort_unless($hasAccess, 403);
+
+            $data = $this->records[$studentId];
+
+            AttendanceRecord::updateOrCreate(
+                [
+                    'student_id' => $studentId,
+                    'subject_id' => $this->subjectId,
+                    'date' => $this->date,
+                ],
+                [
+                    'course_id' => $this->courseId,
+                    'school_id' => $schoolId,
+                    'teacher_id' => Auth::id(),
+                    'semester_id' => $this->semesterId,
+                    'lessons' => $this->lessons,
+                    'ausencia_injustificada' => max(0, (int) ($data['ausencia_injustificada'] ?? 0)),
+                    'ausencia_justificada' => max(0, (int) ($data['ausencia_justificada'] ?? 0)),
+                    'tardia_injustificada' => max(0, (int) ($data['tardia_injustificada'] ?? 0)),
+                    'tardia_justificada' => max(0, (int) ($data['tardia_justificada'] ?? 0)),
+                    'escape' => max(0, (int) ($data['escape'] ?? 0)),
+                    'comments' => $data['comments'] ?? null,
+                ]
+            );
+
+            $this->netTardias[$studentId] = AttendanceRecord::getNetTardiasInjustificadasBatch(
+                [$studentId], $this->subjectId, $this->semesterId
+            )[$studentId] ?? 0;
+
+            $this->setAllFieldStatus($studentId, 'saved');
+
+        } catch (\Exception) {
+            $this->setAllFieldStatus($studentId, 'error');
+        }
+    }
+
+    // ── Helpers ────────────────────────────────────────────────
+    public function getPresente(int $studentId): int
+    {
+        if (! $this->lessons || ! isset($this->records[$studentId])) {
+            return 0;
+        }
+
+        $d = $this->records[$studentId];
+
+        return max(0, $this->lessons
+            - (int) ($d['ausencia_injustificada'] ?? 0)
+            - (int) ($d['escape'] ?? 0));
+    }
+
+    private function setAllFieldStatus(int $studentId, string $status): void
+    {
+        foreach (array_keys($this->fieldStatus[$studentId] ?? []) as $field) {
+            $this->fieldStatus[$studentId][$field] = $status;
+        }
+    }
+
+    /** CSS class for a single cell based on its save status */
+    public function getFieldClass(int $studentId, string $field): string
+    {
+        return match ($this->fieldStatus[$studentId][$field] ?? 'new') {
+            'db' => 'f-db',
+            'modified' => 'f-modified',
+            'saved' => 'f-saved',
+            'error' => 'f-error',
+            default => 'f-new',
+        };
+    }
+
+    /** Tardías injustificadas netas acumuladas (incluye todos los registros del semestre) */
+    public function getNetTardias(int $studentId): int
+    {
+        return $this->netTardias[$studentId] ?? 0;
+    }
+
+    /** Ausencias generadas por tardías (cada 3 netas = 1 AI) */
+    public function getAusenciasGeneradas(int $studentId): int
+    {
+        return (int) floor($this->getNetTardias($studentId) / 3);
+    }
+
+    /** Guarda todos los estudiantes de la lista de una vez */
+    public function saveAll(): void
+    {
+        if (empty($this->students) || ! $this->subjectId || ! $this->date) {
+            Notification::make()
+                ->title('Nada que guardar')
+                ->body('Selecciona una materia y fecha primero.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        if (! $this->lessons) {
+            Notification::make()
+                ->title('Selecciona la cantidad de lecciones')
+                ->body('Debes indicar cuántas lecciones tuvo el día antes de guardar asistencia.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $errors = 0;
+        foreach ($this->students as $student) {
+            try {
+                $this->saveField($student['id']);
+            } catch (\Exception) {
+                $errors++;
+            }
+        }
+
+        if ($errors === 0) {
+            Notification::make()
+                ->title('Asistencia guardada')
+                ->body('Se guardaron '.count($this->students).' registros correctamente.')
+                ->success()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Guardado con errores')
+                ->body("{$errors} registro(s) no se pudieron guardar.")
+                ->danger()
+                ->send();
+        }
+    }
+}

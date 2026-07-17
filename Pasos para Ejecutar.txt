@@ -1,0 +1,16 @@
+Ingresa con las siguientes credenciales para probarlo:
+
+Correo Electrónico: admin@scholaris.com
+Contraseña: password
+
+
+# Terminal 1
+cd C:\Users\FELIX\Documents\Scholaris
+npm run dev
+
+# Terminal 2
+cd C:\Users\FELIX\Documents\Scholaris
+php artisan serve
+
+Y accede a http://127.0.0.1:8000. Si aparece otro error, pégalo aquí.
+
