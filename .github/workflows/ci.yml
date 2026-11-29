@@ -1,7 +1,9 @@
 name: CI
 
 on:
+  # Pushes to feature branches are already covered by their pull request run.
   push:
+    branches: [main]
   pull_request:
 
 permissions:
