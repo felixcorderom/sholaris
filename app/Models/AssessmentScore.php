@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -24,11 +25,11 @@ class AssessmentScore extends Model
             $student = Student::find($score->student_id);
 
             if (! $assessment || ! $student || $student->course_id !== $assessment->course_id || $student->school_id !== $assessment->school_id) {
-                throw new \DomainException('El puntaje debe pertenecer a un estudiante de la misma sección que la prueba.');
+                throw new BusinessRuleException('El puntaje debe pertenecer a un estudiante de la misma sección que la prueba.');
             }
 
             if ($score->points !== null && ($score->points < 0 || $score->points > $assessment->max_points)) {
-                throw new \DomainException('El puntaje debe estar entre 0 y el puntaje máximo de la prueba.');
+                throw new BusinessRuleException('El puntaje debe estar entre 0 y el puntaje máximo de la prueba.');
             }
         });
     }

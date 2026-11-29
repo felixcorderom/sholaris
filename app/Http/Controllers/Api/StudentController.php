@@ -15,11 +15,13 @@ class StudentController extends Controller
     {
         $this->authorize('viewAny', Student::class);
 
-        $query = Student::with(['course']);
+        $schoolId = app(CurrentSchool::class)->requireId();
+        $user = $request->user();
+        $query = Student::where('school_id', $schoolId)
+            ->with(['course' => fn ($query) => $query->where('school_id', $schoolId)]);
 
-        $schoolId = app(CurrentSchool::class)->id();
-        if ($schoolId) {
-            $query->where('school_id', $schoolId);
+        if ($user->isTeacher() && ! $user->isAdmin() && ! $user->isSuperAdmin()) {
+            $query->whereIn('course_id', $user->courses()->pluck('courses.id'));
         }
 
         if ($request->has('course_id')) {
@@ -42,8 +44,9 @@ class StudentController extends Controller
     public function show(Student $student): JsonResponse
     {
         $this->authorize('view', $student);
+        abort_unless($student->school_id === app(CurrentSchool::class)->requireId(), 403);
 
-        $student->load(['course']);
+        $student->load(['course' => fn ($query) => $query->where('school_id', $student->school_id)]);
 
         return response()->json(['data' => $student]);
     }
@@ -51,6 +54,7 @@ class StudentController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->authorize('create', Student::class);
+        $schoolId = app(CurrentSchool::class)->requireId();
 
         $validated = $request->validate([
             'first_name' => 'required|string|max:255',
@@ -60,11 +64,11 @@ class StudentController extends Controller
             'parent_contact' => 'nullable|string|max:20|regex:/^[\+]?[\d\s\-\(\)]{7,20}$/',
             'course_id' => [
                 'nullable',
-                Rule::exists('courses', 'id')->where('school_id', app(CurrentSchool::class)->id()),
+                Rule::exists('courses', 'id')->where('school_id', $schoolId),
             ],
         ]);
 
-        $validated['school_id'] = app(CurrentSchool::class)->id();
+        $validated['school_id'] = $schoolId;
 
         $student = Student::create($validated);
 
@@ -74,6 +78,8 @@ class StudentController extends Controller
     public function update(Request $request, Student $student): JsonResponse
     {
         $this->authorize('update', $student);
+        $schoolId = app(CurrentSchool::class)->requireId();
+        abort_unless($student->school_id === $schoolId, 403);
 
         $validated = $request->validate([
             'first_name' => 'sometimes|string|max:255',
@@ -83,7 +89,7 @@ class StudentController extends Controller
             'parent_contact' => 'nullable|string|max:20|regex:/^[\+]?[\d\s\-\(\)]{7,20}$/',
             'course_id' => [
                 'nullable',
-                Rule::exists('courses', 'id')->where('school_id', app(CurrentSchool::class)->id()),
+                Rule::exists('courses', 'id')->where('school_id', $schoolId),
             ],
         ]);
 
@@ -95,6 +101,7 @@ class StudentController extends Controller
     public function destroy(Student $student): JsonResponse
     {
         $this->authorize('delete', $student);
+        abort_unless($student->school_id === app(CurrentSchool::class)->requireId(), 403);
 
         $student->delete();
 

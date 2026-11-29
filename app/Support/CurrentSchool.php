@@ -21,6 +21,17 @@ class CurrentSchool
         return $id ? School::find($id) : null;
     }
 
+    public function requireId(): int
+    {
+        $school = $this->school();
+
+        if (! $school) {
+            throw new AuthorizationException('Selecciona un centro educativo activo.');
+        }
+
+        return $school->id;
+    }
+
     public function set(int $schoolId): void
     {
         $user = Auth::user();

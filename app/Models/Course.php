@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,7 +39,7 @@ class Course extends Model
                         || $advisor->schools()->whereKey($course->school_id)->exists());
 
                 if (! $belongsToSchool || ! $advisor->isTeacher()) {
-                    throw new \DomainException('El profesor guía debe pertenecer al mismo centro.');
+                    throw new BusinessRuleException('El profesor guía debe pertenecer al mismo centro.');
                 }
             }
         });

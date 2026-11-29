@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,7 +28,7 @@ class Semester extends Model
     {
         static::saving(function (Semester $semester) {
             if ($semester->start_date && $semester->end_date && $semester->end_date->lt($semester->start_date)) {
-                throw new \DomainException('La fecha final del semestre debe ser posterior a la fecha inicial.');
+                throw new BusinessRuleException('La fecha final del semestre debe ser posterior a la fecha inicial.');
             }
 
             if ($semester->is_active && $semester->school_id) {

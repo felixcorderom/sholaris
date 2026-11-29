@@ -30,6 +30,10 @@ class GradePolicy
 
     public function update(User $user, Grade $grade): bool
     {
+        if ($grade->rubric?->is_active === false) {
+            return false;
+        }
+
         if ($user->isSuperAdmin()) {
             return true;
         }
@@ -46,6 +50,10 @@ class GradePolicy
 
     public function delete(User $user, Grade $grade): bool
     {
+        if ($grade->rubric?->is_active === false) {
+            return false;
+        }
+
         if ($user->isSuperAdmin()) {
             return true;
         }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use App\Support\CurrentSchool;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,11 +41,15 @@ class AttendanceRecord extends Model
                 && $subject->teacher_id === $record->teacher_id;
 
             if (! $valid) {
-                throw new \DomainException('El registro de asistencia contiene relaciones incompatibles.');
+                throw new BusinessRuleException('El registro de asistencia contiene relaciones incompatibles.');
+            }
+
+            if ($record->semester_id && ! Semester::whereKey($record->semester_id)->where('school_id', $record->school_id)->exists()) {
+                throw new BusinessRuleException('El semestre de asistencia debe pertenecer al mismo centro.');
             }
 
             if (($record->ausencia_injustificada + $record->ausencia_justificada + $record->escape) > $record->lessons) {
-                throw new \DomainException('Las ausencias y escapes no pueden superar las lecciones del día.');
+                throw new BusinessRuleException('Las ausencias y escapes no pueden superar las lecciones del día.');
             }
         });
     }

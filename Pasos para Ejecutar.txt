@@ -1,16 +1,10 @@
-Ingresa con las siguientes credenciales para probarlo:
+Consulta README.md para instalar Scholaris y crear la primera cuenta administrativa.
 
-Correo Electrónico: admin@scholaris.com
-Contraseña: password
+Para usar los datos de demostración en una base local, ejecuta:
 
+    php artisan migrate
+    php artisan db:seed --class=DemoSeeder
+    npm ci
+    composer dev:fast
 
-# Terminal 1
-cd C:\Users\FELIX\Documents\Scholaris
-npm run dev
-
-# Terminal 2
-cd C:\Users\FELIX\Documents\Scholaris
-php artisan serve
-
-Y accede a http://127.0.0.1:8000. Si aparece otro error, pégalo aquí.
-
+Abre http://127.0.0.1:8000. Las identificaciones de demostración están en README.md.

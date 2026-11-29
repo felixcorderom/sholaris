@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,7 +28,7 @@ class Subject extends Model
     {
         static::saving(function (Subject $subject) {
             if ($subject->course_id && ! Course::whereKey($subject->course_id)->where('school_id', $subject->school_id)->exists()) {
-                throw new \DomainException('La sección de la materia debe pertenecer al mismo centro.');
+                throw new BusinessRuleException('La sección de la materia debe pertenecer al mismo centro.');
             }
 
             if ($subject->teacher_id) {
@@ -37,7 +38,7 @@ class Subject extends Model
                         || $teacher->schools()->whereKey($subject->school_id)->exists());
 
                 if (! $belongsToSchool || ! $teacher->isTeacher()) {
-                    throw new \DomainException('El docente de la materia debe pertenecer al mismo centro.');
+                    throw new BusinessRuleException('El docente de la materia debe pertenecer al mismo centro.');
                 }
             }
         });

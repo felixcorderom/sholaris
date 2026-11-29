@@ -86,6 +86,10 @@
 @endif
 
 {{-- ══════════════ EMPTY STATES / TABLE ══════════════ --}}
+@if (count($students) > 0 && ! $rubricActive)
+    <p class="mb-3 text-sm text-gray-600">Componente desactivado. Puedes consultar las notas registradas.</p>
+@endif
+
 @if (! $subjectName || ! $courseId || ! $semesterId)
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-12 text-center text-gray-400 dark:bg-gray-900 dark:border-white/10">
         <p class="font-semibold text-base">Selecciona Asignatura, Sección y Periodo para cargar el grupo.</p>
@@ -112,6 +116,7 @@
                     <td class="py-2 px-3 font-semibold text-gray-800 dark:text-gray-200 whitespace-nowrap">{{ $student['name'] }}</td>
                     <td class="py-1.5 px-2 text-center">
                         <input type="number" min="0" max="100"
+                               @disabled(! $rubricActive)
                                wire:model.live.debounce.400ms="percentages.{{ $sid }}"
                                wire:keydown.enter="saveField({{ $sid }})"
                                wire:blur="saveField({{ $sid }})"
@@ -130,6 +135,7 @@
     </p>
 
     <button wire:click="saveAll"
+            @disabled(! $rubricActive)
             wire:loading.attr="disabled"
             wire:target="saveAll"
             class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm text-white"

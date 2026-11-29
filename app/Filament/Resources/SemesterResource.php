@@ -8,10 +8,12 @@ use App\Models\Semester;
 use App\Support\CurrentSchool;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rules\Unique;
 
 class SemesterResource extends Resource
 {
@@ -46,7 +48,14 @@ class SemesterResource extends Resource
                             ->label('Nombre')
                             ->placeholder('Ej: I Semestre 2025')
                             ->required()
-                            ->maxLength(100),
+                            ->maxLength(100)
+                            ->unique(
+                                ignoreRecord: true,
+                                modifyRuleUsing: fn (Unique $rule, Get $get, ?Semester $record) => $rule
+                                    ->where('school_id', $record?->school_id ?? app(CurrentSchool::class)->id())
+                                    ->where('academic_year_id', $get('academic_year_id')),
+                            )
+                            ->validationMessages(['unique' => 'Ya existe un semestre con este nombre en el curso lectivo seleccionado.']),
                         Forms\Components\DatePicker::make('start_date')
                             ->label('Fecha de Inicio')
                             ->required()

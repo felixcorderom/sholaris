@@ -3,14 +3,12 @@
 namespace Database\Seeders;
 
 use App\Models\Course;
-use App\Models\School;
 use Illuminate\Database\Seeder;
 
 class CourseSeeder extends Seeder
 {
-    public function run(): void
+    public function run(int $schoolId): void
     {
-        $school = School::first();
 
         $courses = [
             ['grade' => 'Sétimo',   'number' => 1, 'description' => 'Séptimo año, sección 1'],
@@ -28,7 +26,7 @@ class CourseSeeder extends Seeder
         foreach ($courses as $courseData) {
             Course::firstOrCreate(
                 [
-                    'school_id' => $school?->id,
+                    'school_id' => $schoolId,
                     'grade' => $courseData['grade'],
                     'number' => $courseData['number'],
                 ],

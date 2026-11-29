@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,15 +36,15 @@ class Student extends Model
     {
         static::saving(function (Student $student) {
             if ($student->course_id && ! Course::whereKey($student->course_id)->where('school_id', $student->school_id)->exists()) {
-                throw new \DomainException('La sección del estudiante debe pertenecer al mismo centro.');
+                throw new BusinessRuleException('La sección del estudiante debe pertenecer al mismo centro.');
             }
 
             if (! $student->is_foreign && $student->id_number && ! preg_match('/^\d{9}$/', $student->id_number)) {
-                throw new \DomainException('La identificación de un estudiante costarricense debe tener exactamente 9 dígitos.');
+                throw new BusinessRuleException('La identificación de un estudiante costarricense debe tener exactamente 9 dígitos.');
             }
 
             if ($student->is_foreign && ! $student->country_of_origin) {
-                throw new \DomainException('Debe indicar el país de procedencia de un estudiante extranjero.');
+                throw new BusinessRuleException('Debe indicar el país de procedencia de un estudiante extranjero.');
             }
         });
     }

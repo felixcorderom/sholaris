@@ -159,6 +159,10 @@ class RegistroPruebasTest extends TestCase
         $grade = Grade::where('student_id', $student->id)->where('rubric_id', $rubric->id)->first();
 
         $this->assertEquals($expected, (float) $grade->grade);
+
+        $component->call('deleteAssessment', $examOne->id);
+
+        $this->assertEquals(32.0, (float) $grade->fresh()->grade);
     }
 
     public function test_deleting_an_assessment_removes_its_scores_and_recalculates(): void
@@ -172,6 +176,9 @@ class RegistroPruebasTest extends TestCase
             'name' => 'I Examen', 'max_points' => 100, 'weight_percentage' => 25, 'sort_order' => 1,
         ]);
 
+        $ungraded = $assessment->replicate();
+        $ungraded->fill(['name' => 'II Examen', 'sort_order' => 2])->save();
+
         $this->actingAs($teacher);
 
         $component = Livewire::test(RegistroPruebas::class)
@@ -182,10 +189,16 @@ class RegistroPruebasTest extends TestCase
         $component->set("scores.{$assessment->id}_{$student->id}", 80)
             ->call('saveScore', $assessment->id, $student->id);
 
+        $gradeKey = ['student_id' => $student->id, 'rubric_id' => $rubric->id];
+        $this->assertDatabaseHas('grades', $gradeKey + ['grade' => 20]);
+
         $component->call('deleteAssessment', $assessment->id);
+
+        $this->assertDatabaseMissing('grades', $gradeKey);
 
         $this->assertDatabaseMissing('assessments', ['id' => $assessment->id]);
         $this->assertDatabaseMissing('assessment_scores', ['assessment_id' => $assessment->id]);
+        $this->assertModelExists($ungraded);
     }
 
     public function test_teacher_can_save_section_observations(): void

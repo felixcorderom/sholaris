@@ -2,11 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Teacher\Pages\ManageRubrics;
+use App\Filament\Teacher\Pages\RegistroAcademico\RegistroProyectos;
 use App\Models\AcademicYear;
+use App\Models\Assessment;
+use App\Models\AssessmentScore;
 use App\Models\Course;
 use App\Models\EvaluationRubric;
+use App\Models\Grade;
 use App\Models\School;
 use App\Models\Semester;
+use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,7 +24,7 @@ class ZeroPercentComponentTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_saving_with_a_component_at_zero_percent_skips_it_instead_of_erroring(): void
+    public function test_disabling_and_reactivating_a_rubric_preserves_grades_and_scores(): void
     {
         Role::firstOrCreate(['name' => 'teacher', 'guard_name' => 'web']);
 
@@ -34,7 +40,7 @@ class ZeroPercentComponentTest extends TestCase
             'school_id' => $school->id, 'name' => '2026',
             'start_date' => '2026-02-01', 'end_date' => '2026-12-01', 'is_active' => true,
         ]);
-        Semester::create([
+        $semester = Semester::create([
             'school_id' => $school->id, 'academic_year_id' => $academicYear->id,
             'name' => 'I Semestre 2026', 'start_date' => '2026-02-01', 'end_date' => '2026-06-01', 'is_active' => false,
         ]);
@@ -42,7 +48,7 @@ class ZeroPercentComponentTest extends TestCase
         $this->actingAs($teacher);
 
         // Asistencia left at 0 -> the other 4 sum to 100.
-        Livewire::test(\App\Filament\Teacher\Pages\ManageRubrics::class)
+        $form = Livewire::test(ManageRubrics::class)
             ->set('data.academic_year_id', (string) $academicYear->id)
             ->set('data.subject_name', 'Matemáticas')
             ->set('data.section_course_ids', [(string) $course->id])
@@ -55,32 +61,49 @@ class ZeroPercentComponentTest extends TestCase
             ->call('save')
             ->assertHasNoErrors();
 
-        $rubrics = EvaluationRubric::where('subject_id', $subject->id)->pluck('percentage', 'name');
-        dump($rubrics->toArray());
+        $this->assertDatabaseMissing('evaluation_rubrics', ['subject_id' => $subject->id, 'name' => 'Asistencia']);
+        $project = EvaluationRubric::where('subject_id', $subject->id)->where('name', 'Proyectos')->firstOrFail();
+        $student = Student::factory()->create(['school_id' => $school->id, 'course_id' => $course->id]);
+        $assessment = Assessment::create([
+            'school_id' => $school->id, 'teacher_id' => $teacher->id,
+            'course_id' => $course->id, 'subject_id' => $subject->id,
+            'semester_id' => $semester->id, 'rubric_id' => $project->id,
+            'name' => 'Etapa 1', 'max_points' => 10, 'weight_percentage' => 100,
+        ]);
 
-        $this->assertCount(4, $rubrics);
-        $this->assertFalse($rubrics->has('Asistencia'));
+        $record = Livewire::test(RegistroProyectos::class)
+            ->set('subjectName', $subject->name)
+            ->set('courseId', $course->id)
+            ->set('semesterId', $semester->id)
+            ->set("scores.{$assessment->id}_{$student->id}", 8)
+            ->call('saveScore', $assessment->id, $student->id);
+        $score = AssessmentScore::where('assessment_id', $assessment->id)->firstOrFail();
+        $grade = Grade::where('rubric_id', $project->id)->firstOrFail();
 
-        // Now bump Asistencia up and drop Proyectos to 0 -> Asistencia should
-        // appear, Proyectos' previously-saved row should be gone.
-        Livewire::test(\App\Filament\Teacher\Pages\ManageRubrics::class)
-            ->set('data.academic_year_id', (string) $academicYear->id)
-            ->set('data.subject_name', 'Matemáticas')
-            ->set('data.section_course_ids', [(string) $course->id])
-            ->set('data.trabajo_cotidiano', 30)
-            ->set('data.tareas', 30)
-            ->set('data.pruebas', 30)
-            ->set('data.asistencia', 10)
+        $form->set('data.asistencia', 10)
             ->set('data.proyectos', 0)
-            ->set('data.passing_grade', 70)
             ->call('save')
             ->assertHasNoErrors();
 
-        $rubrics2 = EvaluationRubric::where('subject_id', $subject->id)->pluck('percentage', 'name');
-        dump($rubrics2->toArray());
+        $this->assertFalse($project->refresh()->is_active);
+        $this->assertDatabaseHas('evaluation_rubrics', ['subject_id' => $subject->id, 'name' => 'Asistencia', 'is_active' => true]);
+        $record->call('loadRoster')
+            ->assertSet('rubricActive', false)
+            ->assertSet("scores.{$assessment->id}_{$student->id}", 8.0)
+            ->set("scores.{$assessment->id}_{$student->id}", 2)
+            ->call('saveScore', $assessment->id, $student->id)
+            ->call('deleteAssessment', $assessment->id);
 
-        $this->assertCount(4, $rubrics2);
-        $this->assertTrue($rubrics2->has('Asistencia'));
-        $this->assertFalse($rubrics2->has('Proyectos'));
+        $this->assertModelExists($assessment);
+        $this->assertDatabaseHas('assessment_scores', ['id' => $score->id, 'points' => 8]);
+        $this->assertDatabaseHas('grades', ['id' => $grade->id, 'rubric_id' => $project->id, 'grade' => 80]);
+
+        $form->set('data.asistencia', 0)
+            ->set('data.proyectos', 10)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertTrue($project->refresh()->is_active);
+        $record->call('loadRoster')->assertSet('rubricActive', true);
     }
 }

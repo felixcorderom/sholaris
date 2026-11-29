@@ -27,7 +27,7 @@ class CreateGrade extends CreateRecord
         abort_unless(
             Student::whereKey($data['student_id'])->where('course_id', $subject->course_id)->where('school_id', $schoolId)->exists()
             && Semester::whereKey($data['semester_id'])->where('school_id', $schoolId)->exists()
-            && EvaluationRubric::whereKey($data['rubric_id'])->where('course_id', $subject->course_id)->where('semester_id', $data['semester_id'])->exists(),
+            && EvaluationRubric::whereKey($data['rubric_id'])->where('course_id', $subject->course_id)->where('semester_id', $data['semester_id'])->where('subject_id', $subject->id)->where('is_active', true)->exists(),
             403
         );
 

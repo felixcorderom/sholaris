@@ -8,9 +8,9 @@ use Illuminate\Database\Seeder;
 
 class StudentSeeder extends Seeder
 {
-    public function run(): void
+    public function run(int $schoolId): void
     {
-        $courses = Course::all();
+        $courses = Course::where('school_id', $schoolId)->get();
 
         $firstNames = [
             'Juan', 'María', 'Carlos', 'Ana', 'Pedro', 'Laura', 'José', 'Sofia',

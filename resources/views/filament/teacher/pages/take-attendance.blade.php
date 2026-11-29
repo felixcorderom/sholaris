@@ -157,6 +157,9 @@
 
                 <td class="py-2 px-3 font-semibold text-gray-800 whitespace-nowrap">
                     {{ $student['name'] }}
+                    @if (isset($rowErrors[$sid]))
+                        <p class="mt-1 max-w-64 whitespace-normal text-xs font-medium text-red-700">{{ $rowErrors[$sid] }}</p>
+                    @endif
                     @if ($aiGeneradas > 0)
                         <span title="{{ $netTardias }} tardías netas → {{ $aiGeneradas }} aus. generada(s)"
                               class="ml-1 text-orange-500 text-xs font-bold">⚠ +{{ $aiGeneradas }} AI</span>
