@@ -2,14 +2,18 @@
 
 namespace App\Filament\Teacher\Pages;
 
+use App\Exceptions\BusinessRuleException;
 use App\Models\AttendanceRecord;
 use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Support\CurrentSchool;
+use DomainException;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class TakeAttendance extends Page
 {
@@ -42,6 +46,8 @@ class TakeAttendance extends Page
     public array $records = [];
 
     public array $fieldStatus = [];  // [studentId][field] => 'db'|'new'|'modified'|'saved'|'error'
+
+    public array $rowErrors = [];
 
     public array $netTardias = [];  // [studentId] => tardías injustificadas netas acumuladas
 
@@ -134,16 +140,54 @@ class TakeAttendance extends Page
 
     public function updatedLessons(): void
     {
-        // Re-save all already-saved records with new lesson count
-        if (! $this->subjectId || ! $this->date || ! $this->lessons) {
+        if (! $this->subjectId || ! $this->courseId || ! $this->date || ! $this->lessons) {
             return;
         }
 
-        AttendanceRecord::where('subject_id', $this->subjectId)
+        $schoolId = app(CurrentSchool::class)->requireId();
+        $records = $this->savedRecordsForDay($schoolId);
+
+        try {
+            $this->validateLessonCount();
+            DB::transaction(function () use ($schoolId, $records): void {
+                $this->lockSubject($schoolId);
+                foreach ($records->orderBy('id')->get() as $record) {
+                    if ($record->lessons !== $this->lessons) {
+                        $record->update(['lessons' => $this->lessons]);
+                    }
+                }
+            }, 3);
+        } catch (DomainException $e) {
+            $this->lessons = $records->value('lessons');
+            Notification::make()->danger()->title('No se cambió la cantidad de lecciones')->body($e->getMessage())->send();
+        }
+    }
+
+    private function lockSubject(int $schoolId): void
+    {
+        $subject = Subject::whereKey($this->subjectId)
+            ->where('course_id', $this->courseId)
             ->where('teacher_id', Auth::id())
-            ->where('school_id', app(CurrentSchool::class)->id())
-            ->where('date', $this->date)
-            ->update(['lessons' => $this->lessons]);
+            ->where('school_id', $schoolId)
+            ->lockForUpdate()
+            ->first();
+
+        abort_unless($subject, 403);
+    }
+
+    private function savedRecordsForDay(?int $schoolId): Builder
+    {
+        return AttendanceRecord::where('subject_id', $this->subjectId)
+            ->where('teacher_id', Auth::id())
+            ->where('school_id', $schoolId)
+            ->where('date', $this->date);
+    }
+
+    private function validateLessonCount(): void
+    {
+        if ($this->lessons < 1 || $this->lessons > 12) {
+            throw new BusinessRuleException('Selecciona entre 1 y 12 lecciones.');
+        }
     }
 
     // ── Data loading ───────────────────────────────────────────
@@ -152,6 +196,7 @@ class TakeAttendance extends Page
         $this->students = [];
         $this->records = [];
         $this->fieldStatus = [];
+        $this->rowErrors = [];
         $this->netTardias = [];
         $this->lessons = null;
 
@@ -165,12 +210,7 @@ class TakeAttendance extends Page
             ->orderBy('first_name')
             ->get();
 
-        $existing = AttendanceRecord::where('subject_id', $this->subjectId)
-            ->where('teacher_id', Auth::id())
-            ->where('school_id', app(CurrentSchool::class)->id())
-            ->where('date', $this->date)
-            ->get()
-            ->keyBy('student_id');
+        $existing = $this->savedRecordsForDay(app(CurrentSchool::class)->id())->get()->keyBy('student_id');
 
         $this->netTardias = AttendanceRecord::getNetTardiasInjustificadasBatch(
             $students->pluck('id')->all(), $this->subjectId, $this->semesterId
@@ -206,69 +246,68 @@ class TakeAttendance extends Page
     }
 
     // ── Save per-student record ────────────────────────────────
-    public function saveField(int $studentId): void
+    public function saveField(int $studentId): bool
     {
-        if (! $this->subjectId || ! $this->courseId || ! $this->date) {
-            return;
-        }
-        if (! isset($this->records[$studentId])) {
-            return;
-        }
-        if (! $this->lessons) {
-            Notification::make()
-                ->title('Selecciona la cantidad de lecciones')
-                ->body('Debes indicar cuántas lecciones tuvo el día antes de guardar asistencia.')
-                ->warning()
-                ->send();
-
-            return;
+        if (! $this->subjectId || ! $this->courseId || ! $this->date || ! isset($this->records[$studentId])) {
+            return false;
         }
 
         try {
-            $schoolId = app(CurrentSchool::class)->id();
-            $hasAccess = Subject::whereKey($this->subjectId)
-                ->where('course_id', $this->courseId)
-                ->where('teacher_id', Auth::id())
-                ->where('school_id', $schoolId)
-                ->exists()
-                && Student::whereKey($studentId)
-                    ->where('course_id', $this->courseId)
-                    ->where('school_id', $schoolId)
-                    ->exists();
-
-            abort_unless($hasAccess, 403);
-
-            $data = $this->records[$studentId];
-
-            AttendanceRecord::updateOrCreate(
-                [
-                    'student_id' => $studentId,
-                    'subject_id' => $this->subjectId,
-                    'date' => $this->date,
-                ],
-                [
-                    'course_id' => $this->courseId,
-                    'school_id' => $schoolId,
-                    'teacher_id' => Auth::id(),
-                    'semester_id' => $this->semesterId,
-                    'lessons' => $this->lessons,
-                    'ausencia_injustificada' => max(0, (int) ($data['ausencia_injustificada'] ?? 0)),
-                    'ausencia_justificada' => max(0, (int) ($data['ausencia_justificada'] ?? 0)),
-                    'tardia_injustificada' => max(0, (int) ($data['tardia_injustificada'] ?? 0)),
-                    'tardia_justificada' => max(0, (int) ($data['tardia_justificada'] ?? 0)),
-                    'escape' => max(0, (int) ($data['escape'] ?? 0)),
-                    'comments' => $data['comments'] ?? null,
-                ]
+            $this->validateLessonCount();
+            $schoolId = app(CurrentSchool::class)->requireId();
+            abort_unless(
+                Student::whereKey($studentId)->where('course_id', $this->courseId)->where('school_id', $schoolId)->exists(),
+                403
             );
 
-            $this->netTardias[$studentId] = AttendanceRecord::getNetTardiasInjustificadasBatch(
-                [$studentId], $this->subjectId, $this->semesterId
-            )[$studentId] ?? 0;
+            $data = $this->records[$studentId];
+            $netTardias = DB::transaction(function () use ($studentId, $schoolId, $data): int {
+                $this->lockSubject($schoolId);
+                $currentLessons = $this->savedRecordsForDay($schoolId)->orderBy('id')->value('lessons');
 
+                if ($currentLessons !== null && $currentLessons !== $this->lessons) {
+                    throw new BusinessRuleException('La cantidad de lecciones cambió. Vuelve a seleccionar la fecha para actualizar la lista.');
+                }
+
+                AttendanceRecord::updateOrCreate(
+                    [
+                        'student_id' => $studentId,
+                        'subject_id' => $this->subjectId,
+                        'date' => $this->date,
+                    ],
+                    [
+                        'course_id' => $this->courseId,
+                        'school_id' => $schoolId,
+                        'teacher_id' => Auth::id(),
+                        'semester_id' => $this->semesterId,
+                        'lessons' => $this->lessons,
+                        'ausencia_injustificada' => max(0, (int) ($data['ausencia_injustificada'] ?? 0)),
+                        'ausencia_justificada' => max(0, (int) ($data['ausencia_justificada'] ?? 0)),
+                        'tardia_injustificada' => max(0, (int) ($data['tardia_injustificada'] ?? 0)),
+                        'tardia_justificada' => max(0, (int) ($data['tardia_justificada'] ?? 0)),
+                        'escape' => max(0, (int) ($data['escape'] ?? 0)),
+                        'comments' => $data['comments'] ?? null,
+                    ]
+                );
+
+                return AttendanceRecord::getNetTardiasInjustificadasBatch(
+                    [$studentId], $this->subjectId, $this->semesterId
+                )[$studentId] ?? 0;
+            }, 3);
+
+            $this->netTardias[$studentId] = $netTardias;
             $this->setAllFieldStatus($studentId, 'saved');
+            unset($this->rowErrors[$studentId]);
 
-        } catch (\Exception) {
+            return true;
+        } catch (\Exception $e) {
+            report_if(! $e instanceof DomainException, $e);
             $this->setAllFieldStatus($studentId, 'error');
+            $this->rowErrors[$studentId] = $e instanceof DomainException
+                ? $e->getMessage()
+                : 'No se pudo guardar este registro.';
+
+            return false;
         }
     }
 
@@ -340,25 +379,23 @@ class TakeAttendance extends Page
             return;
         }
 
-        $errors = 0;
+        $saved = 0;
         foreach ($this->students as $student) {
-            try {
-                $this->saveField($student['id']);
-            } catch (\Exception) {
-                $errors++;
-            }
+            $saved += (int) $this->saveField($student['id']);
         }
+
+        $errors = count($this->students) - $saved;
 
         if ($errors === 0) {
             Notification::make()
                 ->title('Asistencia guardada')
-                ->body('Se guardaron '.count($this->students).' registros correctamente.')
+                ->body("Registros guardados: {$saved}.")
                 ->success()
                 ->send();
         } else {
             Notification::make()
                 ->title('Guardado con errores')
-                ->body("{$errors} registro(s) no se pudieron guardar.")
+                ->body("Registros guardados: {$saved}. Registros con error: {$errors}. Corrige las filas marcadas y vuelve a guardar.")
                 ->danger()
                 ->send();
         }

@@ -59,15 +59,21 @@ class TeacherResource extends Resource
                             ->email()
                             ->required()
                             ->maxLength(255)
-                            ->unique(
-                                table: 'users',
-                                column: 'email',
-                                ignoreRecord: true,
-                                modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at'),
-                            )
+                            // Checks soft-deleted users too, like the DB unique index does.
+                            ->unique(table: 'users', column: 'email', ignoreRecord: true)
+                            ->validationMessages([
+                                'unique' => 'Este correo ya está registrado (puede ser un docente eliminado: búsquelo con el filtro "Registros eliminados" y restáurelo).',
+                            ])
                             ->helperText('Se genera automáticamente. Puede editarlo si hay duplicado.'),
                         Forms\Components\TextInput::make('id_number')
                             ->label('Número de Identificación')
+                            ->helperText('Es el usuario con el que el docente inicia sesión.')
+                            ->required()
+                            ->dehydrateStateUsing(fn (?string $state) => $state !== null ? trim($state) : null)
+                            ->unique(table: 'users', column: 'id_number', ignoreRecord: true)
+                            ->validationMessages([
+                                'unique' => 'Esta identificación ya está registrada (puede ser un docente eliminado: búsquelo con el filtro "Registros eliminados" y restáurelo).',
+                            ])
                             ->placeholder('Ej: 102340567')
                             ->maxLength(50),
                         Forms\Components\TextInput::make('phone')
@@ -185,9 +191,12 @@ class TeacherResource extends Resource
                             ->label('Contraseña')
                             ->password()
                             ->revealable()
+                            ->required(fn (string $operation): bool => $operation === 'create')
                             ->minLength(8)
                             ->maxLength(255)
-                            ->helperText('Dejar en blanco para mantener la contraseña actual')
+                            ->helperText(fn (string $operation): string => $operation === 'create'
+                                ? 'Contraseña inicial del docente.'
+                                : 'Dejar en blanco para mantener la contraseña actual')
                             ->dehydrateStateUsing(fn ($state) => ! empty($state) ? bcrypt($state) : null)
                             ->dehydrated(fn ($state) => ! empty($state)),
                     ]),

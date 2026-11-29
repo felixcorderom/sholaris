@@ -2,17 +2,18 @@
 
 namespace Database\Seeders;
 
-use App\Models\School;
+use App\Models\Course;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class SubjectSeeder extends Seeder
 {
-    public function run(): void
+    public function run(int $schoolId): void
     {
-        $teachers = User::role('teacher')->get();
-        $school = School::first();
+        $teachers = User::role('teacher')->where('school_id', $schoolId)->get();
+
+        $courses = Course::where('school_id', $schoolId)->get();
 
         $subjects = [
             'Matemáticas',
@@ -43,10 +44,14 @@ class SubjectSeeder extends Seeder
             $assignedSubjects = collect($subjects)->shuffle()->take($subjectCount);
 
             foreach ($assignedSubjects as $subjectName) {
+                $course = $courses->random();
+                $teacher->courses()->syncWithoutDetaching([$course->id]);
+
                 Subject::create([
                     'name' => $subjectName,
                     'teacher_id' => $teacher->id,
-                    'school_id' => $teacher->school_id ?? $school?->id,
+                    'school_id' => $schoolId,
+                    'course_id' => $course->id,
                 ]);
             }
         }

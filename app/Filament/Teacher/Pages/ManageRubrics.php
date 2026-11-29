@@ -203,7 +203,7 @@ class ManageRubrics extends Page implements HasForms
 
         foreach (self::COMPONENTS as $field => $rubricName) {
             if ($existing->has($rubricName)) {
-                $set($field, (float) $existing[$rubricName]->percentage);
+                $set($field, $existing[$rubricName]->is_active ? (float) $existing[$rubricName]->percentage : 0);
             }
         }
 
@@ -288,16 +288,14 @@ class ManageRubrics extends Page implements HasForms
                             'name' => $name,
                         ];
 
-                        // A component left at 0% means "not used" — drop any
-                        // previously saved rubric for it instead of trying to
-                        // persist a 0% row (rubrics must be > 0%).
                         if ($percentage <= 0) {
-                            EvaluationRubric::where($identity)->delete();
+                            EvaluationRubric::where($identity)->where('is_active', true)->update(['is_active' => false]);
 
                             continue;
                         }
 
                         EvaluationRubric::updateOrCreate($identity, [
+                            'is_active' => true,
                             'percentage' => $percentage,
                             'passing_grade' => $passingGrade,
                             'sort_order' => $sortOrder++,

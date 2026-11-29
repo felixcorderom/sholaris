@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -27,9 +28,15 @@ class Grade extends Model
 
     protected static function booted(): void
     {
+        static::deleting(function (Grade $grade): void {
+            if ($grade->rubric?->is_active === false) {
+                throw new BusinessRuleException('El componente de calificación está desactivado.');
+            }
+        });
+
         static::saving(function (Grade $grade) {
             if ($grade->grade < 0 || $grade->grade > 100) {
-                throw new \DomainException('La calificación debe estar entre 0 y 100.');
+                throw new BusinessRuleException('La calificación debe estar entre 0 y 100.');
             }
 
             $student = Student::find($grade->student_id);
@@ -48,7 +55,11 @@ class Grade extends Model
                 && $subject->teacher_id === $grade->teacher_id;
 
             if (! $valid) {
-                throw new \DomainException('La calificación contiene relaciones incompatibles.');
+                throw new BusinessRuleException('La calificación contiene relaciones incompatibles.');
+            }
+
+            if (! $rubric->is_active) {
+                throw new BusinessRuleException('El componente de calificación está desactivado.');
             }
         });
     }

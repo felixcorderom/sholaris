@@ -29,7 +29,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
         ->only(['index', 'show', 'store', 'update', 'destroy']);
 
     Route::get('/stats', function (CurrentSchool $currentSchool) {
-        $schoolId = $currentSchool->id();
+        $schoolId = $currentSchool->requireId();
 
         return response()->json([
             'data' => [

@@ -11,11 +11,23 @@ y solamente reciben informacion del centro activo del usuario. Los usuarios con
 acceso a varios centros pueden seleccionarlo enviando el encabezado
 `X-School-ID`.
 
+Los endpoints de docentes, estudiantes y estadísticas requieren un centro
+activo. La API de docentes devuelve campos de directorio y limita las
+materias y secciones al centro activo. Los docentes consultan estudiantes
+de sus secciones asignadas.
+
+## Componentes de calificación
+
+Asigna peso cero para desactivar un componente. Sus evaluaciones, puntajes
+y notas registradas se conservan para consulta. Volver a asignar un peso
+positivo reactiva el mismo componente. Aplica la migración de rúbricas antes
+de poner en servicio esta versión.
+
 ## Verificacion
 
 ```bash
-php composer.phar run test
-php vendor/bin/pint --test
+composer validate --strict
+composer test
 npm run build
 ```
 
@@ -25,7 +37,7 @@ corren contra `scholaris_test`, una base Postgres separada de `scholaris`
 (ver `tests/TestCase.php`, que rechaza correr si no detecta una base con
 sufijo `_test`) — `RefreshDatabase` migra y trunca esa base en cada corrida.
 
-GitHub Actions ejecuta estas verificaciones en cada push y pull request.
+GitHub Actions ejecuta estas verificaciones en cada push y pull request con su propia instancia de PostgreSQL y la base `scholaris_test`.
 
 ## Base de datos
 
@@ -52,7 +64,7 @@ LOG_LEVEL=warning
 Iniciar solamente el servidor y Vite:
 
 ```bash
-php composer.phar run dev:fast
+composer dev:fast
 ```
 
 El comando `dev` completo tambien levanta la cola y el visor de logs, y consume
@@ -60,7 +72,18 @@ mas recursos.
 
 ## Despliegue
 
+Para una instalación nueva, ejecuta `php artisan migrate --seed` y luego
+`php artisan scholaris:create-admin`. El seeder predeterminado instala los
+roles y permisos. El comando solicita la contraseña de forma interactiva y
+vincula la cuenta al centro indicado. Los datos de demostración se cargan
+por separado con `DemoSeeder` en entornos locales y de prueba.
+
+En una instalación que ya recibió los datos de demostración antiguos, revisa
+las cuentas creadas por esos seeders y cambia sus contraseñas o desactívalas
+según corresponda.
+
 ```bash
+composer install --no-dev --optimize-autoloader --no-interaction
 php artisan down
 php artisan migrate --force
 php artisan optimize
@@ -68,6 +91,16 @@ npm ci
 npm run build
 php artisan up
 ```
+
+## Próxima actualización del framework
+
+Laravel 12 permite mantener los paneles en Filament 3.3 y recibe correcciones
+de seguridad hasta el 24 de febrero de 2027. Antes de esa fecha, valida una
+versión de Filament compatible con Laravel 13 en una rama de actualización.
+Verifica ambos paneles, el selector de centro, el guardado de notas y
+asistencia, la API y las exportaciones con una copia de prueba de la base.
+
+[Calendario de soporte de Laravel](https://laravel.com/framework/docs/releases#support-policy)
 
 ## Respaldos
 

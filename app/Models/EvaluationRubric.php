@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -15,6 +16,7 @@ class EvaluationRubric extends Model
         'percentage',
         'passing_grade',
         'sort_order',
+        'is_active',
     ];
 
     protected $casts = [
@@ -24,13 +26,14 @@ class EvaluationRubric extends Model
         'percentage' => 'decimal:2',
         'passing_grade' => 'decimal:2',
         'sort_order' => 'integer',
+        'is_active' => 'boolean',
     ];
 
     protected static function booted(): void
     {
         static::saving(function (EvaluationRubric $rubric) {
             if ($rubric->percentage <= 0 || $rubric->percentage > 100) {
-                throw new \DomainException('El porcentaje de una rúbrica debe estar entre 0 y 100.');
+                throw new BusinessRuleException('El porcentaje de una rúbrica debe estar entre 0 y 100.');
             }
 
             $courseSchoolId = Course::whereKey($rubric->course_id)->value('school_id');
@@ -38,11 +41,11 @@ class EvaluationRubric extends Model
             $subject = Subject::find($rubric->subject_id);
 
             if (! $courseSchoolId || $courseSchoolId !== $semesterSchoolId) {
-                throw new \DomainException('La sección y el semestre de la rúbrica deben pertenecer al mismo centro.');
+                throw new BusinessRuleException('La sección y el semestre de la rúbrica deben pertenecer al mismo centro.');
             }
 
             if (! $subject || $subject->school_id !== $courseSchoolId || $subject->course_id !== $rubric->course_id) {
-                throw new \DomainException('La materia de la rúbrica debe pertenecer a la misma sección y centro.');
+                throw new BusinessRuleException('La materia de la rúbrica debe pertenecer a la misma sección y centro.');
             }
         });
     }

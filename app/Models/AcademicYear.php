@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\BusinessRuleException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -26,7 +27,7 @@ class AcademicYear extends Model
     {
         static::saving(function (AcademicYear $academicYear) {
             if ($academicYear->start_date && $academicYear->end_date && $academicYear->end_date->lt($academicYear->start_date)) {
-                throw new \DomainException('La fecha final del curso lectivo debe ser posterior a la fecha inicial.');
+                throw new BusinessRuleException('La fecha final del curso lectivo debe ser posterior a la fecha inicial.');
             }
 
             if ($academicYear->is_active && $academicYear->school_id) {

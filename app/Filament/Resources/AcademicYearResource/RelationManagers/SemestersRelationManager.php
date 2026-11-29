@@ -9,6 +9,7 @@ use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Validation\Rules\Unique;
 
 class SemestersRelationManager extends RelationManager
 {
@@ -28,7 +29,14 @@ class SemestersRelationManager extends RelationManager
                     ->label('Nombre')
                     ->placeholder('Ej: I Semestre 2026')
                     ->required()
-                    ->maxLength(100),
+                    ->maxLength(100)
+                    ->unique(
+                        ignoreRecord: true,
+                        modifyRuleUsing: fn (Unique $rule) => $rule
+                            ->where('school_id', $this->getOwnerRecord()->school_id)
+                            ->where('academic_year_id', $this->getOwnerRecord()->getKey()),
+                    )
+                    ->validationMessages(['unique' => 'Ya existe un semestre con este nombre en este curso lectivo.']),
                 Forms\Components\DatePicker::make('start_date')
                     ->label('Fecha de Inicio')
                     ->required()

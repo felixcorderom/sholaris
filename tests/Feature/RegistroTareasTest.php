@@ -141,7 +141,12 @@ class RegistroTareasTest extends TestCase
         $component->set("scores.{$task->id}_{$student->id}", 8)
             ->call('saveScore', $task->id, $student->id);
 
+        $gradeKey = ['student_id' => $student->id, 'rubric_id' => $rubric->id];
+        $this->assertDatabaseHas('grades', $gradeKey + ['grade' => 40]);
+
         $component->call('deleteAssessment', $task->id);
+
+        $this->assertDatabaseMissing('grades', $gradeKey);
 
         $this->assertDatabaseMissing('assessments', ['id' => $task->id]);
         $this->assertDatabaseMissing('assessment_scores', ['assessment_id' => $task->id]);

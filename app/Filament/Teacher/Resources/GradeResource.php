@@ -119,6 +119,7 @@ class GradeResource extends Resource
                                 return EvaluationRubric::where('course_id', $courseId)
                                     ->where('semester_id', $semesterId)
                                     ->where('subject_id', $subjectId)
+                                    ->where('is_active', true)
                                     ->orderBy('sort_order')
                                     ->get()
                                     ->mapWithKeys(fn ($r) => [
@@ -152,6 +153,7 @@ class GradeResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with(['student', 'subject', 'rubric', 'semester']))
+            ->checkIfRecordIsSelectableUsing(fn (Grade $record): bool => $record->rubric?->is_active !== false)
             ->columns([
                 Tables\Columns\TextColumn::make('subject.name')
                     ->label('Materia')

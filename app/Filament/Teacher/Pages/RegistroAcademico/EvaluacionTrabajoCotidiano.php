@@ -45,6 +45,8 @@ class EvaluacionTrabajoCotidiano extends Page
 
     public array $fieldStatus = [];
 
+    public bool $rubricActive = false;
+
     public function mount(): void
     {
         $schoolId = app(CurrentSchool::class)->id();
@@ -110,6 +112,7 @@ class EvaluacionTrabajoCotidiano extends Page
         $this->students = [];
         $this->percentages = [];
         $this->fieldStatus = [];
+        $this->rubricActive = false;
     }
 
     public function updatedCourseId(): void
@@ -150,7 +153,7 @@ class EvaluacionTrabajoCotidiano extends Page
             ->value('id');
     }
 
-    private function resolveRubricId(int $subjectId): ?int
+    private function resolveRubric(int $subjectId): ?EvaluationRubric
     {
         if (! $this->semesterId || ! $this->courseId) {
             return null;
@@ -160,7 +163,7 @@ class EvaluacionTrabajoCotidiano extends Page
             ->where('semester_id', $this->semesterId)
             ->where('subject_id', $subjectId)
             ->where('name', self::RUBRIC_NAME)
-            ->value('id');
+            ->first();
     }
 
     public function loadRoster(): void
@@ -168,6 +171,7 @@ class EvaluacionTrabajoCotidiano extends Page
         $this->students = [];
         $this->percentages = [];
         $this->fieldStatus = [];
+        $this->rubricActive = false;
 
         if (! $this->courseId || ! $this->semesterId || ! $this->subjectName) {
             return;
@@ -181,9 +185,9 @@ class EvaluacionTrabajoCotidiano extends Page
             abort(403);
         }
 
-        $rubricId = $this->resolveRubricId($subjectId);
+        $rubric = $this->resolveRubric($subjectId);
 
-        if (! $rubricId) {
+        if (! $rubric) {
             Notification::make()
                 ->warning()
                 ->title('Componente no configurado')
@@ -199,8 +203,9 @@ class EvaluacionTrabajoCotidiano extends Page
             ->orderBy('first_name')
             ->get();
 
+        $this->rubricActive = $rubric->is_active;
         $existing = Grade::where('subject_id', $subjectId)
-            ->where('rubric_id', $rubricId)
+            ->where('rubric_id', $rubric->id)
             ->where('semester_id', $this->semesterId)
             ->whereIn('student_id', $students->pluck('id'))
             ->get()
@@ -223,9 +228,11 @@ class EvaluacionTrabajoCotidiano extends Page
     public function saveField(int $studentId): void
     {
         $subjectId = $this->resolveSubjectId();
-        $rubricId = $subjectId ? $this->resolveRubricId($subjectId) : null;
+        $rubric = $subjectId ? $this->resolveRubric($subjectId) : null;
 
-        if (! $subjectId || ! $rubricId || ! $this->semesterId || ! $this->courseId) {
+        if (! $rubric?->is_active) {
+            $this->fieldStatus[$studentId] = 'error';
+
             return;
         }
 
@@ -261,7 +268,7 @@ class EvaluacionTrabajoCotidiano extends Page
                 [
                     'student_id' => $studentId,
                     'subject_id' => $subjectId,
-                    'rubric_id' => $rubricId,
+                    'rubric_id' => $rubric->id,
                     'semester_id' => $this->semesterId,
                 ],
                 [

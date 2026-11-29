@@ -15,13 +15,15 @@
 
 ## 🛠️ Stack Tecnológico
 
-- **Framework**: Laravel 11
-- **Interfaz Administrativa**: Filament 3.2
+- **Framework**: Laravel 12
+- **Interfaz Administrativa**: Filament 3.3
 - **Base de Datos**: PostgreSQL
 - **Frontend**: Livewire, Tailwind CSS, Alpine.js
 - **Seguridad**: Spatie Laravel Permission
 
 ## 📦 Instalación
+
+Requisitos de desarrollo y CI: PHP 8.3 con GD, Intl, PDO PostgreSQL y ZIP, Composer 2, Node.js 24 y PostgreSQL.
 
 1. Clonar el repositorio:
    ```bash
@@ -41,15 +43,18 @@
    ```bash
    createdb scholaris
    ```
-4. Ejecutar migraciones y seeders:
+4. Ejecutar las migraciones, instalar los roles y crear la primera cuenta de superadministración:
    ```bash
    php artisan migrate --seed
+   php artisan scholaris:create-admin
    ```
 5. Instalar y compilar dependencias de JS:
    ```bash
-   npm install
-   npm run dev
+   npm ci
+   composer dev:fast
    ```
+
+Abre http://127.0.0.1:8000 e inicia sesión con el número de identificación que registraste.
 
 ## ✅ Pruebas
 
@@ -57,14 +62,17 @@ Los tests corren contra una base de datos Postgres separada (nunca contra `schol
 
 ```bash
 createdb scholaris_test
-php artisan test
+composer test
 ```
 
-## 👥 Usuarios de Prueba (Seeders)
+## 👥 Datos de demostración
 
-El sistema incluye seeders para generar datos de prueba. Puedes acceder con:
-- **Admin**: admin@scholaris.com / password
-- **Profesor**: teacher@scholaris.com / password
+Para probar con un centro ficticio, ejecuta `php artisan db:seed --class=DemoSeeder` después de migrar una base de datos local. También está disponible en el entorno `testing`.
+
+| Cuenta | Identificación | Contraseña |
+| --- | --- | --- |
+| Administración | `900000001` | `password` |
+| Docente | `112345678` | `password` |
 
 ## 📄 Licencia
 
