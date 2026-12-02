@@ -30,6 +30,10 @@ class StudentResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-user-group';
 
+    protected static ?string $navigationGroup = 'Gestión académica';
+
+    protected static ?int $navigationSort = 10;
+
     public static function form(Form $form): Form
     {
         return $form
@@ -119,10 +123,12 @@ class StudentResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('parent_name')
                     ->label(__('Tutor'))
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('parent_contact')
                     ->label(__('Tel. Tutor'))
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('course.name')
                     ->label(__('Sección'))
                     ->sortable(),

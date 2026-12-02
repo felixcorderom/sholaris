@@ -12,7 +12,9 @@ use App\Models\SectionObservation;
 use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Support\AssessmentGrading;
 use App\Support\CurrentSchool;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Builder;
@@ -381,6 +383,17 @@ abstract class RegistroEvaluaciones extends Page
         }
     }
 
+    public function deleteAssessmentAction(): Action
+    {
+        return Action::make('deleteAssessment')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading(fn (array $arguments): string => 'Eliminar '.($this->assessments[$arguments['assessmentId']]['name'] ?? 'evaluación'))
+            ->modalDescription('Se eliminarán los puntajes de esta evaluación y se recalcularán las calificaciones del componente.')
+            ->modalSubmitActionLabel('Eliminar evaluación')
+            ->action(fn (array $arguments) => $this->deleteAssessment((int) $arguments['assessmentId']));
+    }
+
     public function deleteAssessment(int $assessmentId): void
     {
         $subjectId = $this->resolveSubjectId();
@@ -505,8 +518,8 @@ abstract class RegistroEvaluaciones extends Page
             $total = $scores->sum(function (AssessmentScore $score) use ($assessments): float {
                 $assessment = $assessments->get($score->assessment_id);
 
-                return self::weightedContribution(
-                    self::percentage((float) $score->points, (float) $assessment->max_points),
+                return AssessmentGrading::contribution(
+                    AssessmentGrading::grade((float) $score->points, (float) $assessment->max_points),
                     (float) $assessment->weight_percentage,
                 );
             });
@@ -529,7 +542,7 @@ abstract class RegistroEvaluaciones extends Page
             return null;
         }
 
-        return self::percentage((float) $points, $definition['max_points']);
+        return AssessmentGrading::grade((float) $points, $definition['max_points']);
     }
 
     public function computeContribution(int $assessmentId, int $studentId): ?float
@@ -541,7 +554,7 @@ abstract class RegistroEvaluaciones extends Page
             return null;
         }
 
-        return self::weightedContribution($nota, $definition['weight_percentage']);
+        return AssessmentGrading::contribution($nota, $definition['weight_percentage']);
     }
 
     public function computeFinalPercentage(int $studentId): ?float
@@ -565,16 +578,6 @@ abstract class RegistroEvaluaciones extends Page
         }
 
         return $hasAny ? self::capTotal($total) : null;
-    }
-
-    private static function percentage(float $points, float $maximum): float
-    {
-        return round(($points / $maximum) * 100, 2);
-    }
-
-    private static function weightedContribution(float $percentage, float $weight): float
-    {
-        return round($percentage * ($weight / 100), 2);
     }
 
     private static function capTotal(float $total): float

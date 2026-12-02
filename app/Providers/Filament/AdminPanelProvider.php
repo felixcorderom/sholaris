@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\CustomLogin;
 use App\Filament\Pages\Dashboard;
+use App\Support\BrandAssets;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -17,7 +18,6 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -30,22 +30,22 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login(CustomLogin::class)
             ->brandLogo(fn () => view('filament.logo'))
-            ->favicon(asset('images/Favicon.png'))
+            ->brandLogoHeight('auto')
+            ->favicon(BrandAssets::faviconUrl())
             ->font('Plus Jakarta Sans')
             ->darkMode(false)
             ->sidebarCollapsibleOnDesktop()
+            ->navigationGroups(['Gestión académica', 'Configuración'])
             ->colors([
-                'primary' => Color::hex('#38A668'),
+                'primary' => Color::hex('#146147'),
                 'gray' => Color::Slate,
                 'success' => Color::Emerald,
                 'warning' => Color::Amber,
                 'danger' => Color::Rose,
                 'info' => Color::Sky,
             ])
-            ->renderHook(
-                'panels::head.end',
-                fn (): HtmlString => new HtmlString('<link rel="stylesheet" href="'.asset('css/admin-custom.css').'?v=7">')
-            )
+            ->renderHook('panels::head.end', fn () => view('filament.panel-styles'))
+            ->renderHook('panels::topbar.start', fn () => view('filament.active-school', ['panel' => 'admin']))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([

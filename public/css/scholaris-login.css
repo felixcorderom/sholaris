@@ -1,0 +1,170 @@
+.sch-login-body {
+    margin: 0;
+    color: #1c2d40;
+    background: #f5f7f8;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.sch-login {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    min-block-size: 100vh;
+    min-block-size: 100svh;
+}
+
+.sch-login-photo {
+    display: flex;
+    align-items: end;
+    padding: clamp(1.5rem, 5vw, 5rem);
+    background: #1c2d40 linear-gradient(to top, #152a42f0, #152a4270 34%, transparent 65%);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #fff;
+}
+
+.sch-login-photo::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(to top, #152a42f5, #152a4250 38%, transparent 66%),
+        url("../images/acceso-scholaris.webp") 64% center / cover no-repeat;
+    content: "";
+}
+
+.sch-login-photo-text p {
+    margin: 0 0 .4rem;
+    max-inline-size: 14ch;
+    font-size: clamp(2.4rem, 4.3vw, 4.5rem);
+    font-weight: 770;
+    letter-spacing: -.055em;
+    line-height: 1;
+}
+
+.sch-login-photo-text span {
+    display: block;
+    max-inline-size: 33ch;
+    line-height: 1.45;
+    color: #eef4fd;
+}
+
+.sch-login-content {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    justify-items: center;
+    align-items: center;
+    padding: clamp(1.25rem, 5vw, 4.5rem);
+    padding-block-end: 1.5rem;
+    background: #f8fafb;
+}
+
+.sch-login-form {
+    width: min(100%, 26rem);
+    padding-block: 2rem;
+}
+
+.sch-login-logo {
+    display: block;
+    width: min(18rem, 95%);
+    height: auto;
+    margin-inline: auto;
+    margin-block-end: clamp(.85rem, 2.5vw, 1.6rem);
+}
+
+.sch-login-form h1 {
+    margin: 0;
+    font-size: clamp(1.55rem, 2.8vw, 2.1rem);
+    font-weight: 760;
+    letter-spacing: -.045em;
+    line-height: 1.1;
+    text-align: center;
+}
+
+.sch-login-intro {
+    color: #4f6173;
+    margin: .6rem 0 1.75rem;
+    font-size: .95rem;
+    text-align: center;
+}
+
+.sch-login .fi-input-wrp {
+    min-block-size: 2.8rem;
+    border-radius: .55rem;
+    box-shadow: 0 0 0 1px #b8c7d4;
+}
+
+.sch-login .fi-input-wrp:focus-within {
+    box-shadow: 0 0 0 2px #1d54ae;
+}
+
+.sch-login :is(button, summary):focus-visible {
+    outline: 2px solid #1d54ae;
+    outline-offset: 3px;
+}
+
+.sch-login-submit {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: 2.85rem;
+    margin-block-start: 1.4rem;
+    border-radius: .55rem;
+    color: #fff;
+    background: #173153;
+    font-weight: 700;
+}
+
+.sch-login-submit:hover {
+    background: #1d54ae;
+}
+
+.sch-login-submit:disabled {
+    cursor: wait;
+    opacity: .7;
+}
+
+.sch-login-submit > span {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+}
+
+.sch-login-submit svg {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.sch-login-help {
+    margin-block-start: 1.35rem;
+    padding-block-start: .9rem;
+    border-block-start: 1px solid #d4dfe7;
+    font-size: .875rem;
+    color: #4f6173;
+}
+
+.sch-login-help summary {
+    width: fit-content;
+    color: #1d54ae;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.sch-login-help p {
+    margin-block-start: .65rem;
+}
+
+.sch-login-footer {
+    color: #4f6173;
+    text-align: center;
+    font-size: .8125rem;
+}
+
+@media (max-width: 760px) {
+    .sch-login {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sch-login-photo {
+        display: none;
+    }
+}

@@ -1,119 +1,4 @@
 <x-filament-panels::page>
-<style>
-.rp-input {
-    width: 4.5rem; text-align: center;
-    border: 2px solid #e2e8f0; border-radius: 6px;
-    padding: 4px 6px; font-size: 0.875rem; font-weight: 600;
-    outline: none; transition: border-color .12s, background .12s;
-}
-.rp-input:focus { outline: none; }
-
-.f-new      { background:#ffffff;  border-color:#e2e8f0; color:#374151; }
-.f-db       { background:#f1f5f9;  border-color:#cbd5e1; color:#475569; }
-.f-modified { background:#fef3c7;  border-color:#f59e0b; color:#92400e; }
-.f-saved    { background:#d1fae5;  border-color:#22c55e; color:#065f46; }
-.f-error    { background:#fee2e2;  border-color:#ef4444; color:#991b1b; }
-
-.rt-title { text-align: center; font-weight: 800; font-size: 1.1rem; letter-spacing: .02em; margin-bottom: 0.75rem; }
-
-.rt-filters-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
-.rt-filters-row .rt-field { flex: 1 1 180px; min-width: 150px; }
-.rt-filters-row .rt-field label {
-    display: block; font-size: 0.72rem; font-weight: 700; color: #6b7280;
-    text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px;
-}
-.rt-filters-row .rt-field select,
-.rt-filters-row .rt-field .rt-readonly {
-    width: 100%; box-sizing: border-box;
-    border: 1px solid #e5e7eb; border-radius: 8px;
-    padding: 0.55rem 0.75rem; font-size: 0.875rem;
-}
-.rt-filters-row .rt-field .rt-readonly { background: #f3f4f6; color: #6b7280; }
-.rt-filters-row .rt-field select { background: #f9fafb; color: #1f2937; }
-
-/* Modal Nueva/Editar Tarea */
-.rp-modal-backdrop {
-    position: fixed; inset: 0; z-index: 50;
-    display: flex; align-items: center; justify-content: center;
-    padding: 1rem; background: rgba(15,23,42,.6);
-}
-.rp-modal-card {
-    background: #ffffff; border-radius: 16px; overflow: hidden;
-    width: 100%; max-width: 26rem;
-    box-shadow: 0 20px 60px rgba(0,0,0,.35);
-}
-.rp-modal-header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 1rem 1.25rem;
-    background: linear-gradient(135deg,#1e6440 0%,#38A668 100%);
-}
-.rp-modal-header h3 { color: #fff; font-weight: 700; font-size: 1rem; margin: 0; }
-.rp-modal-close { color: rgba(255,255,255,.8); background: none; border: none; cursor: pointer; line-height: 0; padding: 4px; }
-.rp-modal-close:hover { color: #fff; }
-.rp-modal-body { padding: 1.25rem; display: flex; flex-direction: column; gap: 0.9rem; }
-.rp-field-row { display: flex; gap: 0.75rem; }
-.rp-field-row > div { flex: 1 1 0; min-width: 0; }
-.rp-field label {
-    display: block; font-size: 0.72rem; font-weight: 700; color: #6b7280;
-    text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px;
-}
-.rp-field input {
-    width: 100%; box-sizing: border-box;
-    border: 2px solid #e5e7eb; border-radius: 8px;
-    padding: 0.6rem 0.85rem; font-size: 0.875rem; font-weight: 600; color: #1f2937;
-    outline: none; transition: border-color .12s, box-shadow .12s;
-}
-.rp-field input::placeholder { color: #9ca3af; font-weight: 400; }
-.rp-field input:focus { border-color: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.15); }
-.rp-modal-footer {
-    display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem;
-    padding: 1rem 1.25rem; background: #f9fafb; border-top: 1px solid #f1f5f9;
-}
-.rp-btn-cancel {
-    padding: 0.55rem 1rem; border-radius: 8px; font-size: 0.875rem; font-weight: 600;
-    color: #4b5563; background: transparent; border: none; cursor: pointer; transition: background .12s;
-}
-.rp-btn-cancel:hover { background: #e5e7eb; }
-.rp-btn-save {
-    padding: 0.55rem 1.25rem; border-radius: 8px; font-size: 0.875rem; font-weight: 700;
-    color: #fff; border: none; cursor: pointer;
-    background: linear-gradient(135deg,#16a34a 0%,#22c55e 100%);
-    box-shadow: 0 4px 14px rgba(34,197,94,.35);
-}
-
-/* Botones generales */
-.rp-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
-.rp-btn {
-    display: inline-flex; align-items: center; gap: 0.5rem;
-    height: 2.75rem; padding: 0 1.25rem; border-radius: 8px;
-    font-size: 0.875rem; font-weight: 700; cursor: pointer; white-space: nowrap; border: none;
-}
-.rp-btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
-.rp-btn-primary { color: #fff; background: linear-gradient(135deg,#16a34a 0%,#22c55e 100%); box-shadow: 0 4px 14px rgba(34,197,94,.35); }
-.rp-btn-outline { color: #374151; background: #fff; border: 2px solid #e5e7eb; }
-.rp-btn-outline:hover { background: #f9fafb; border-color: #d1d5db; }
-.rp-btn-dark { color: #fff; background: #374151; }
-.rp-btn-dark:hover { background: #1f2937; }
-.rp-btn-sm { height: 2.4rem; padding: 0 1rem; }
-
-.rt-obs-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
-.rt-obs-header label { font-weight: 700; font-size: 0.9rem; }
-
-@media (prefers-color-scheme: dark) {
-    .rp-modal-card { background: #111827; }
-    .rp-modal-footer { background: rgba(255,255,255,.04); border-top-color: rgba(255,255,255,.08); }
-    .rp-field label { color: #9ca3af; }
-    .rp-field input { background: #1f2937; border-color: rgba(255,255,255,.1); color: #f3f4f6; }
-    .rp-btn-cancel { color: #d1d5db; }
-    .rp-btn-cancel:hover { background: rgba(255,255,255,.08); }
-    .rp-btn-outline { color: #e5e7eb; background: #1f2937; border-color: rgba(255,255,255,.1); }
-    .rt-filters-row .rt-field label { color: #9ca3af; }
-    .rt-filters-row .rt-field select { background: #1f2937; border-color: rgba(255,255,255,.1); color: #f3f4f6; }
-    .rt-filters-row .rt-field .rt-readonly { background: rgba(255,255,255,.06); color: #9ca3af; }
-}
-</style>
-
-<div class="rt-title">REGISTRO DE TAREAS</div>
 
 {{-- ══════════════ INFO BARS ══════════════ --}}
 <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 mb-3 text-sm text-gray-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-300">
@@ -157,8 +42,8 @@
     </div>
 
     <div class="rt-field">
-        <label>Asignatura:</label>
-        <select wire:model.live="subjectName">
+        <label for="registro-tareas-subjectName">Asignatura:</label>
+        <select id="registro-tareas-subjectName" wire:model.live="subjectName">
             <option value="">Seleccione</option>
             @foreach ($this->subjectOptions as $name)
                 <option value="{{ $name }}">{{ $name }}</option>
@@ -167,8 +52,8 @@
     </div>
 
     <div class="rt-field">
-        <label>Sección:</label>
-        <select wire:model.live="courseId">
+        <label for="registro-tareas-courseId">Sección:</label>
+        <select id="registro-tareas-courseId" wire:model.live="courseId">
             <option value="">Seleccione la asignatura</option>
             @foreach ($this->courseOptions as $id => $label)
                 <option value="{{ $id }}">{{ $label }}</option>
@@ -177,8 +62,8 @@
     </div>
 
     <div class="rt-field">
-        <label>Periodo:</label>
-        <select wire:model.live="semesterId">
+        <label for="registro-tareas-semesterId">Periodo:</label>
+        <select id="registro-tareas-semesterId" wire:model.live="semesterId">
             <option value="">Seleccione</option>
             @foreach ($this->semesterOptions as $id => $label)
                 <option value="{{ $id }}">{{ $label }}</option>
@@ -189,15 +74,14 @@
     @if ($rubricConfigured)
         @if ($rubricActive)
             <button wire:click="openNewAssessment" type="button" class="rp-btn rp-btn-primary rp-btn-sm">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-                </svg>
+                <x-filament::icon icon="heroicon-o-plus" />
                 Agregar Tarea
             </button>
         @endif
 
         @if (count($students) > 0)
-            <button wire:click="downloadExcel" type="button" class="rp-btn rp-btn-dark rp-btn-sm">
+            <button wire:click="downloadExcel" type="button" class="rp-btn rp-btn-sm">
+                <x-filament::icon icon="heroicon-o-arrow-down-tray" />
                 Descargar en Excel
             </button>
         @endif
@@ -220,65 +104,66 @@
 @endif
 
 @if (! $subjectName || ! $courseId || ! $semesterId)
-    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-12 text-center text-gray-400 dark:bg-gray-900 dark:border-white/10">
+    <div class="sch-empty dark:bg-gray-900 dark:border-white/10">
         <p class="font-semibold text-base">Selecciona Asignatura, Sección y Periodo para cargar el grupo.</p>
     </div>
 @elseif (count($students) === 0)
-    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-12 text-center text-gray-400 dark:bg-gray-900 dark:border-white/10">
+    <div class="sch-empty dark:bg-gray-900 dark:border-white/10">
         <p class="font-semibold text-base">No hay estudiantes en esta sección.</p>
     </div>
 @else
-<div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto dark:bg-gray-900 dark:border-white/10">
-    <table class="w-full text-sm">
+<p class="sch-record-hint mb-2">Presiona Enter o sal de la celda para guardar.</p>
+<div role="status" wire:loading wire:target="saveScore" class="sch-record-hint mb-2">Guardando calificaciones…</div>
+<div class="sch-sheet bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto dark:bg-gray-900 dark:border-white/10">
+    <table class="w-full text-sm" aria-label="Registro de calificaciones">
         <thead>
-            <tr style="background:#0f172a;">
-                <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-widest" style="color:rgba(255,255,255,.5);">#Cédula</th>
-                <th class="py-3 px-3 text-left text-xs font-bold uppercase tracking-widest" style="color:rgba(255,255,255,.5);">Nombre</th>
+            <tr>
+                <th scope="col" class="py-3 px-3 text-left text-xs font-bold uppercase tracking-widest">#Cédula</th>
+                <th scope="col" class="sch-row-name py-3 px-3 text-left text-xs font-bold uppercase tracking-widest">Estudiante</th>
                 @foreach ($assessments as $assessmentId => $definition)
-                    <th class="py-2 px-2 text-center text-xs font-bold uppercase tracking-wider" style="color:rgba(255,255,255,.7);">
+                    <th scope="col" class="py-2 px-2 text-center text-xs font-bold uppercase tracking-wider">
                         Pts {{ $definition['name'] }}:
                         <div class="flex items-center justify-center gap-1.5 mt-1 normal-case font-semibold text-white/90">
                             <span>{{ rtrim(rtrim(number_format($definition['max_points'], 2), '0'), '.') }}</span>
                             @if ($rubricActive)
-                                <button type="button" wire:click="openEditAssessment({{ $assessmentId }})" title="Editar tarea" class="hover:text-green-400">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125"/>
-                                    </svg>
+                                <button type="button" wire:click="openEditAssessment({{ $assessmentId }})" aria-label="Editar {{ $definition['name'] }}" title="Editar tarea" class="sch-table-action">
+                                    <x-filament::icon icon="heroicon-o-pencil-square" />
                                 </button>
-                                <button type="button" wire:click="deleteAssessment({{ $assessmentId }})" onclick="return confirm('¿Eliminar esta tarea? Se perderán los puntajes registrados.')" title="Eliminar tarea" class="hover:text-red-400">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/>
-                                    </svg>
+                                <button type="button" wire:click="mountAction('deleteAssessment', { assessmentId: {{ $assessmentId }} })" aria-label="Eliminar {{ $definition['name'] }}" title="Eliminar tarea" class="sch-table-action">
+                                    <x-filament::icon icon="heroicon-o-trash" />
                                 </button>
                             @endif
                         </div>
                     </th>
-                    <th class="py-2 px-2 text-center text-xs font-bold uppercase tracking-wider" style="color:rgba(255,255,255,.7);">
+                    <th scope="col" class="py-2 px-2 text-center text-xs font-bold uppercase tracking-wider">
                         Nota {{ $definition['name'] }}:
                     </th>
-                    <th class="py-2 px-2 text-center text-xs font-bold uppercase tracking-wider" style="color:rgba(255,255,255,.7);">
+                    <th scope="col" class="py-2 px-2 text-center text-xs font-bold uppercase tracking-wider">
                         % {{ $definition['name'] }}: {{ rtrim(rtrim(number_format($definition['weight_percentage'], 2), '0'), '.') }}
                     </th>
                 @endforeach
-                <th class="py-3 px-2 text-center text-xs font-bold uppercase tracking-wider" style="color:rgba(255,255,255,.7);">%Porcentaje Final:</th>
+                <th scope="col" class="py-3 px-2 text-center text-xs font-bold uppercase tracking-wider">%Porcentaje Final:</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">
             @foreach ($students as $student)
                 @php $sid = $student['id']; @endphp
-                <tr wire:key="student-{{ $sid }}" style="{{ $loop->odd ? 'background:#ffffff' : 'background:#f8fafc' }}">
+                <tr wire:key="student-{{ $sid }}">
                     <td class="py-2 px-3 text-gray-500 dark:text-gray-400">{{ $student['id_number'] ?: '—' }}</td>
-                    <td class="py-2 px-3 font-semibold text-gray-800 dark:text-gray-200 whitespace-nowrap">{{ $student['name'] }}</td>
+                    <th scope="row" class="sch-row-name py-2 px-3 font-semibold text-gray-800 dark:text-gray-200 whitespace-nowrap">{{ $student['name'] }}</th>
 
                     @foreach ($assessments as $assessmentId => $definition)
                         @php $key = "{$assessmentId}_{$sid}"; @endphp
                         <td class="py-1.5 px-2 text-center">
                             <input type="number" min="0" max="{{ $definition['max_points'] }}" step="0.01"
                                    @disabled(! $rubricActive)
-                                   wire:model.live.debounce.400ms="scores.{{ $key }}"
-                                   wire:keydown.enter="saveScore({{ $assessmentId }}, {{ $sid }})"
-                                   wire:blur="saveScore({{ $assessmentId }}, {{ $sid }})"
+                                   aria-label="Puntaje de {{ $definition['name'] }} para {{ $student['name'] }}"
+                                   wire:model="scores.{{ $key }}"
+                                   wire:dirty.class="f-modified"
+                                   x-on:keydown.enter.prevent="$el.blur()"
+                                   wire:change="saveScore({{ $assessmentId }}, {{ $sid }})"
                                    class="rp-input {{ $this->getFieldClass($key) }}">
+                            <span class="sch-cell-state" role="status">{{ match ($fieldStatus[$key] ?? 'new') { 'saved' => 'Guardado', 'error' => 'Error', 'modified' => 'Pendiente', default => '' } }}</span>
                         </td>
                         <td class="py-1.5 px-2 text-center text-gray-500 dark:text-gray-400">
                             {{ $this->computeNota($assessmentId, $sid) ?? '—' }}
@@ -297,50 +182,44 @@
     </table>
 </div>
 
-<p class="text-xs text-gray-400 mt-3">
-    Presiona <kbd class="bg-gray-100 border border-gray-300 rounded px-1.5 py-0.5 text-gray-600 font-mono text-xs">Enter</kbd>
-    en cualquier celda para guardar ese puntaje individualmente.
-</p>
 @endif
 @endif
 
 {{-- ══════════════ OBSERVACIONES ══════════════ --}}
 <div class="mt-6">
     <div class="rt-obs-header">
-        <label class="text-gray-700 dark:text-gray-300">Observaciones generales de sección</label>
+        <label for="registro-tareas-observationNote" class="text-gray-700 dark:text-gray-300">Observaciones generales de sección</label>
         <button wire:click="saveObservation" type="button" class="rp-btn rp-btn-primary rp-btn-sm">
             Guardar Observaciones
         </button>
     </div>
-    <textarea wire:model="observationNote" rows="4" placeholder="Escriba aquí las observaciones generales de la sección..."
-              class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 bg-gray-50 dark:bg-gray-800 dark:border-white/10 dark:text-gray-200"></textarea>
+    <textarea id="registro-tareas-observationNote" wire:model="observationNote" rows="4" placeholder="Escriba aquí las observaciones generales de la sección..."
+              class="sch-standalone-filter"></textarea>
 </div>
 
 {{-- ══════════════ ASSESSMENT MODAL ══════════════ --}}
 @if ($showAssessmentModal)
 <div class="rp-modal-backdrop">
-    <div class="rp-modal-card">
+    <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="sch-assessment-title" x-data x-trap.inert.noscroll="true" x-on:keydown.escape.stop="$wire.closeAssessmentModal()">
         <div class="rp-modal-header">
-            <h3>{{ $editingAssessmentId ? 'Editar Tarea' : 'Nueva Tarea' }}</h3>
-            <button wire:click="closeAssessmentModal" type="button" class="rp-modal-close" title="Cerrar">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" width="20" height="20">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
-                </svg>
+            <h3 id="sch-assessment-title">{{ $editingAssessmentId ? 'Editar Tarea' : 'Nueva Tarea' }}</h3>
+            <button wire:click="closeAssessmentModal" type="button" class="rp-modal-close" aria-label="Cerrar" title="Cerrar">
+                <x-filament::icon icon="heroicon-o-x-mark" class="h-5 w-5" />
             </button>
         </div>
         <div class="rp-modal-body">
             <div class="rp-field">
-                <label>Nombre de la tarea</label>
-                <input type="text" wire:model="assessmentName" placeholder="Ej: Tarea 1">
+                <label for="registro-tareas-assessmentName">Nombre de la tarea</label>
+                <input type="text" id="registro-tareas-assessmentName" wire:model="assessmentName" autofocus placeholder="Ej: Tarea 1">
             </div>
             <div class="rp-field-row">
                 <div class="rp-field">
-                    <label>Puntaje máximo</label>
-                    <input type="number" min="0.01" step="0.01" wire:model="assessmentMaxPoints" placeholder="100">
+                    <label for="registro-tareas-assessmentMaxPoints">Puntaje máximo</label>
+                    <input type="number" min="0.01" step="0.01" id="registro-tareas-assessmentMaxPoints" wire:model="assessmentMaxPoints" placeholder="100">
                 </div>
                 <div class="rp-field">
-                    <label>Peso (%)</label>
-                    <input type="number" min="0.01" max="100" step="0.01" wire:model="assessmentWeight" placeholder="25">
+                    <label for="registro-tareas-assessmentWeight">Peso (%)</label>
+                    <input type="number" min="0.01" max="100" step="0.01" id="registro-tareas-assessmentWeight" wire:model="assessmentWeight" placeholder="25">
                 </div>
             </div>
         </div>

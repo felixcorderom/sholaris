@@ -3,12 +3,17 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Course;
+use App\Models\Semester;
 use App\Support\CurrentSchool;
 use Filament\Widgets\ChartWidget;
 
 class AcademicPerformanceChart extends ChartWidget
 {
+    protected static string $view = 'filament.widgets.academic-performance-chart';
+
     protected static ?string $heading = 'Rendimiento Académico por Sección';
+
+    protected static ?string $description = 'Las secciones sin calificaciones aparecen sin barra.';
 
     protected static ?int $sort = 6;
 
@@ -16,7 +21,15 @@ class AcademicPerformanceChart extends ChartWidget
 
     protected function getType(): string
     {
-        return 'line';
+        return 'bar';
+    }
+
+    protected function getFilters(): ?array
+    {
+        return ['all' => 'Todos los períodos'] + Semester::where('school_id', app(CurrentSchool::class)->id())
+            ->orderByDesc('start_date')
+            ->pluck('name', 'id')
+            ->all();
     }
 
     protected function getData(): array
@@ -27,7 +40,9 @@ class AcademicPerformanceChart extends ChartWidget
         $courseQuery = Course::query()
             ->select('courses.id', 'courses.name')
             ->leftJoin('students', 'students.course_id', '=', 'courses.id')
-            ->leftJoin('grades', 'grades.student_id', '=', 'students.id')
+            ->leftJoin('grades', fn ($join) => $join->on('grades.student_id', '=', 'students.id')
+                ->when($schoolId, fn ($grades) => $grades->where('grades.school_id', $schoolId))
+                ->when(ctype_digit($this->filter ?? ''), fn ($grades) => $grades->where('grades.semester_id', (int) $this->filter)))
             ->groupBy('courses.id', 'courses.name')
             ->selectRaw('ROUND(AVG(grades.grade), 1) as avg_grade')
             ->orderBy('courses.name');
@@ -42,12 +57,11 @@ class AcademicPerformanceChart extends ChartWidget
             'datasets' => [
                 [
                     'label' => 'Promedio',
-                    'data' => $results->pluck('avg_grade')->map(fn ($v) => $v ?? 0)->values()->toArray(),
+                    'data' => $results->pluck('avg_grade')->map(fn ($average) => $average === null ? null : (float) $average)->values()->toArray(),
                     'backgroundColor' => 'rgba(56, 166, 104, 0.2)',
                     'borderColor' => '#38A668',
                     'borderWidth' => 2,
-                    'tension' => 0.4,
-                    'fill' => true,
+                    'borderRadius' => 4,
                 ],
             ],
             'labels' => $results->pluck('name')->toArray(),

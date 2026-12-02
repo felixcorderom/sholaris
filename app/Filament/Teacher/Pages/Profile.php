@@ -128,7 +128,9 @@ class Profile extends Page implements HasForms
                             ->maxLength(255),
                     ]),
 
-                Forms\Components\Section::make('Datos Adicionales de Salud y Gremiales')
+                Forms\Components\Section::make('Información de salud y gremial')
+                    ->collapsible()
+                    ->collapsed()
                     ->icon('heroicon-o-heart')
                     ->columns(2)
                     ->schema([
@@ -148,6 +150,8 @@ class Profile extends Page implements HasForms
                     ]),
 
                 Forms\Components\Section::make('Dirección')
+                    ->collapsible()
+                    ->collapsed()
                     ->icon('heroicon-o-map-pin')
                     ->columns(3)
                     ->schema([
@@ -170,7 +174,9 @@ class Profile extends Page implements HasForms
                             ->columnSpanFull(),
                     ]),
 
-                Forms\Components\Section::make('Cambiar Contraseña')
+                Forms\Components\Section::make('Cambiar contraseña')
+                    ->collapsible()
+                    ->collapsed()
                     ->icon('heroicon-o-lock-closed')
                     ->description('Deja en blanco si no deseas cambiarla')
                     ->columns(1)

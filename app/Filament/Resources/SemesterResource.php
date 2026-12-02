@@ -104,6 +104,8 @@ class SemesterResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('start_date', 'desc')
+            ->groups([Tables\Grouping\Group::make('academicYear.name')->label('Año lectivo')])
+            ->defaultGroup('academicYear.name')
             ->filters([])
             ->actions([
                 Tables\Actions\EditAction::make(),

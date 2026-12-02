@@ -34,7 +34,7 @@ class SchoolLetterhead
             'email' => $pick('email'),
             'logo_absolute_path' => $logoPath
                 ? storage_path('app/public/'.$logoPath)
-                : public_path('images/Logo.png'),
+                : public_path(BrandAssets::LOGO_PATH),
         ];
     }
 }

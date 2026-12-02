@@ -28,6 +28,10 @@ class SubjectResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-book-open';
 
+    protected static ?string $navigationGroup = 'Gestión académica';
+
+    protected static ?int $navigationSort = 40;
+
     protected static ?string $navigationLabel = 'Materias';
 
     public static function form(Form $form): Form

@@ -30,8 +30,8 @@ class AttendanceRecord extends Model
     protected static function booted(): void
     {
         static::saving(function (AttendanceRecord $record) {
-            $student = Student::find($record->student_id);
-            $subject = Subject::find($record->subject_id);
+            $student = $record->relationForSave($record->student());
+            $subject = $record->relationForSave($record->subject());
 
             $valid = $student && $subject
                 && $student->school_id === $record->school_id
@@ -44,7 +44,8 @@ class AttendanceRecord extends Model
                 throw new BusinessRuleException('El registro de asistencia contiene relaciones incompatibles.');
             }
 
-            if ($record->semester_id && ! Semester::whereKey($record->semester_id)->where('school_id', $record->school_id)->exists()) {
+            $semester = $record->semester_id ? $record->relationForSave($record->semester()) : null;
+            if ($record->semester_id && (! $semester || $semester->school_id !== $record->school_id)) {
                 throw new BusinessRuleException('El semestre de asistencia debe pertenecer al mismo centro.');
             }
 
@@ -52,6 +53,16 @@ class AttendanceRecord extends Model
                 throw new BusinessRuleException('Las ausencias y escapes no pueden superar las lecciones del día.');
             }
         });
+    }
+
+    private function relationForSave(BelongsTo $relation): ?Model
+    {
+        $name = $relation->getRelationName();
+        $loaded = $this->relationLoaded($name) ? $this->getRelation($name) : null;
+
+        return $loaded?->getKey() === $this->getAttribute($relation->getForeignKeyName())
+            ? $loaded
+            : $relation->first();
     }
 
     // ── Relationships ──────────────────────────────────────────

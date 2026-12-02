@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\School;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 class CurrentSchool
@@ -32,11 +33,21 @@ class CurrentSchool
         return $school->id;
     }
 
+    public function optionsFor(User $user): Collection
+    {
+        return School::query()
+            ->unless($user->isSuperAdmin(), fn ($query) => $query->where(fn ($schools) => $schools
+                ->whereKey($user->school_id)
+                ->orWhereIn('id', $user->schools()->getQuery()->select('schools.id'))))
+            ->orderBy('name')
+            ->pluck('name', 'id');
+    }
+
     public function set(int $schoolId): void
     {
         $user = Auth::user();
 
-        if (! $user || ! $this->userCanAccess($user, $schoolId)) {
+        if (! $user || ! $this->userCanAccess($user, $schoolId) || ! School::whereKey($schoolId)->exists()) {
             throw new AuthorizationException('No tienes acceso a ese centro educativo.');
         }
 

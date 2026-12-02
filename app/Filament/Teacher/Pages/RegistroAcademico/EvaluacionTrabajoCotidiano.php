@@ -17,7 +17,7 @@ class EvaluacionTrabajoCotidiano extends Page
 {
     protected static string $view = 'filament.teacher.pages.registro-academico.evaluacion-trabajo-cotidiano';
 
-    protected static ?string $navigationGroup = 'Registro Académico';
+    protected static ?string $navigationGroup = 'Calificaciones';
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
 
@@ -46,6 +46,8 @@ class EvaluacionTrabajoCotidiano extends Page
     public array $fieldStatus = [];
 
     public bool $rubricActive = false;
+
+    public float $rubricPercentage = 0.0;
 
     public function mount(): void
     {
@@ -113,6 +115,7 @@ class EvaluacionTrabajoCotidiano extends Page
         $this->percentages = [];
         $this->fieldStatus = [];
         $this->rubricActive = false;
+        $this->rubricPercentage = 0.0;
     }
 
     public function updatedCourseId(): void
@@ -172,6 +175,7 @@ class EvaluacionTrabajoCotidiano extends Page
         $this->percentages = [];
         $this->fieldStatus = [];
         $this->rubricActive = false;
+        $this->rubricPercentage = 0.0;
 
         if (! $this->courseId || ! $this->semesterId || ! $this->subjectName) {
             return;
@@ -204,6 +208,7 @@ class EvaluacionTrabajoCotidiano extends Page
             ->get();
 
         $this->rubricActive = $rubric->is_active;
+        $this->rubricPercentage = (float) $rubric->percentage;
         $existing = Grade::where('subject_id', $subjectId)
             ->where('rubric_id', $rubric->id)
             ->where('semester_id', $this->semesterId)
@@ -219,7 +224,7 @@ class EvaluacionTrabajoCotidiano extends Page
             ];
 
             $grade = $existing->get($student->id);
-            $this->percentages[$student->id] = $grade ? (float) $grade->grade : null;
+            $this->percentages[$student->id] = $grade ? $rubric->contributionForGrade((float) $grade->grade) : null;
             $this->fieldStatus[$student->id] = $grade ? 'db' : 'new';
         }
     }
@@ -242,13 +247,14 @@ class EvaluacionTrabajoCotidiano extends Page
             return;
         }
 
-        if (! is_numeric($value) || $value < 0 || $value > 100) {
+        $maximum = (float) $rubric->percentage;
+        if (! is_numeric($value) || $value < 0 || $value > $maximum || (float) $value !== round((float) $value, 2)) {
             $this->fieldStatus[$studentId] = 'error';
 
             Notification::make()
                 ->danger()
                 ->title('Valor inválido')
-                ->body('El porcentaje debe estar entre 0 y 100.')
+                ->body("Ingresa un valor entre 0 y {$maximum}, con hasta dos decimales.")
                 ->send();
 
             return;
@@ -274,7 +280,7 @@ class EvaluacionTrabajoCotidiano extends Page
                 [
                     'school_id' => $schoolId,
                     'teacher_id' => Auth::id(),
-                    'grade' => $value,
+                    'grade' => $rubric->gradeForContribution((float) $value),
                     'grade_date' => now(),
                 ]
             );

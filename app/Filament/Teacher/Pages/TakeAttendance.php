@@ -21,7 +21,7 @@ class TakeAttendance extends Page
 
     protected static ?string $navigationLabel = 'Registro Asistencia Diaria';
 
-    protected static ?string $navigationGroup = 'Registro Académico';
+    protected static ?string $navigationGroup = 'Asistencia';
 
     protected static ?string $title = 'Registro Asistencia Diaria';
 
@@ -163,7 +163,7 @@ class TakeAttendance extends Page
         }
     }
 
-    private function lockSubject(int $schoolId): void
+    private function lockSubject(int $schoolId): Subject
     {
         $subject = Subject::whereKey($this->subjectId)
             ->where('course_id', $this->courseId)
@@ -173,6 +173,8 @@ class TakeAttendance extends Page
             ->first();
 
         abort_unless($subject, 403);
+
+        return $subject;
     }
 
     private function savedRecordsForDay(?int $schoolId): Builder
@@ -245,40 +247,72 @@ class TakeAttendance extends Page
         }
     }
 
-    // ── Save per-student record ────────────────────────────────
     public function saveField(int $studentId): bool
     {
         if (! $this->subjectId || ! $this->courseId || ! $this->date || ! isset($this->records[$studentId])) {
             return false;
         }
 
+        return $this->saveRows([$studentId]) === 1;
+    }
+
+    /** @param array<int, int> $studentIds */
+    private function saveRows(array $studentIds): int
+    {
         try {
             $this->validateLessonCount();
             $schoolId = app(CurrentSchool::class)->requireId();
-            abort_unless(
-                Student::whereKey($studentId)->where('course_id', $this->courseId)->where('school_id', $schoolId)->exists(),
-                403
-            );
 
-            $data = $this->records[$studentId];
-            $netTardias = DB::transaction(function () use ($studentId, $schoolId, $data): int {
-                $this->lockSubject($schoolId);
+            [$saved, $errors, $netTardias] = DB::transaction(function () use ($schoolId, $studentIds): array {
+                $subject = $this->lockSubject($schoolId);
                 $currentLessons = $this->savedRecordsForDay($schoolId)->orderBy('id')->value('lessons');
 
                 if ($currentLessons !== null && $currentLessons !== $this->lessons) {
                     throw new BusinessRuleException('La cantidad de lecciones cambió. Vuelve a seleccionar la fecha para actualizar la lista.');
                 }
 
-                AttendanceRecord::updateOrCreate(
-                    [
+                $semester = $this->semesterId
+                    ? Semester::whereKey($this->semesterId)->where('school_id', $schoolId)->sharedLock()->first()
+                    : null;
+
+                if ($this->semesterId && ! $semester) {
+                    throw new BusinessRuleException('El semestre de asistencia debe pertenecer al mismo centro.');
+                }
+
+                $students = Student::whereKey($studentIds)
+                    ->where('course_id', $subject->course_id)
+                    ->where('school_id', $schoolId)
+                    ->orderBy('id')
+                    ->sharedLock()
+                    ->get()
+                    ->keyBy('id');
+
+                $existing = AttendanceRecord::where('subject_id', $subject->id)
+                    ->where('date', $this->date)
+                    ->whereIn('student_id', $students->keys())
+                    ->get()
+                    ->keyBy('student_id');
+
+                $saved = [];
+                $errors = [];
+                foreach ($studentIds as $studentId) {
+                    $student = $students->get($studentId);
+                    $data = $this->records[$studentId] ?? null;
+
+                    if (! $student || ! is_array($data)) {
+                        $errors[$studentId] = 'El estudiante ya no está disponible en esta lista. Vuelve a cargarla.';
+
+                        continue;
+                    }
+
+                    $record = $existing->get($studentId) ?? new AttendanceRecord;
+                    $record->fill([
                         'student_id' => $studentId,
-                        'subject_id' => $this->subjectId,
+                        'subject_id' => $subject->id,
                         'date' => $this->date,
-                    ],
-                    [
-                        'course_id' => $this->courseId,
+                        'course_id' => $subject->course_id,
                         'school_id' => $schoolId,
-                        'teacher_id' => Auth::id(),
+                        'teacher_id' => $subject->teacher_id,
                         'semester_id' => $this->semesterId,
                         'lessons' => $this->lessons,
                         'ausencia_injustificada' => max(0, (int) ($data['ausencia_injustificada'] ?? 0)),
@@ -287,28 +321,43 @@ class TakeAttendance extends Page
                         'tardia_justificada' => max(0, (int) ($data['tardia_justificada'] ?? 0)),
                         'escape' => max(0, (int) ($data['escape'] ?? 0)),
                         'comments' => $data['comments'] ?? null,
-                    ]
-                );
+                    ]);
+                    $record->setRelation('student', $student);
+                    $record->setRelation('subject', $subject);
+                    $record->setRelation('semester', $semester);
 
-                return AttendanceRecord::getNetTardiasInjustificadasBatch(
-                    [$studentId], $this->subjectId, $this->semesterId
-                )[$studentId] ?? 0;
+                    try {
+                        $record->save();
+                        $saved[] = $studentId;
+                    } catch (DomainException $e) {
+                        $errors[$studentId] = $e->getMessage();
+                    }
+                }
+
+                $netTardias = AttendanceRecord::getNetTardiasInjustificadasBatch($saved, $subject->id, $this->semesterId);
+
+                return [$saved, $errors, $netTardias];
             }, 3);
-
-            $this->netTardias[$studentId] = $netTardias;
-            $this->setAllFieldStatus($studentId, 'saved');
-            unset($this->rowErrors[$studentId]);
-
-            return true;
         } catch (\Exception $e) {
             report_if(! $e instanceof DomainException, $e);
-            $this->setAllFieldStatus($studentId, 'error');
-            $this->rowErrors[$studentId] = $e instanceof DomainException
-                ? $e->getMessage()
-                : 'No se pudo guardar este registro.';
-
-            return false;
+            $saved = [];
+            $netTardias = [];
+            $message = $e instanceof DomainException ? $e->getMessage() : 'No se pudo guardar este registro.';
+            $errors = array_fill_keys($studentIds, $message);
         }
+
+        foreach ($saved as $studentId) {
+            $this->netTardias[$studentId] = $netTardias[$studentId] ?? 0;
+            $this->setAllFieldStatus($studentId, 'saved');
+            unset($this->rowErrors[$studentId]);
+        }
+
+        foreach ($errors as $studentId => $message) {
+            $this->setAllFieldStatus($studentId, 'error');
+            $this->rowErrors[$studentId] = $message;
+        }
+
+        return count($saved);
     }
 
     // ── Helpers ────────────────────────────────────────────────
@@ -379,11 +428,7 @@ class TakeAttendance extends Page
             return;
         }
 
-        $saved = 0;
-        foreach ($this->students as $student) {
-            $saved += (int) $this->saveField($student['id']);
-        }
-
+        $saved = $this->saveRows(array_column($this->students, 'id'));
         $errors = count($this->students) - $saved;
 
         if ($errors === 0) {

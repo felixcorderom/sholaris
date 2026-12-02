@@ -26,7 +26,11 @@ class CourseResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Secciones';
 
-    protected static ?string $navigationIcon = 'heroicon-o-academic-cap';
+    protected static ?string $navigationIcon = 'heroicon-o-rectangle-group';
+
+    protected static ?string $navigationGroup = 'Gestión académica';
+
+    protected static ?int $navigationSort = 30;
 
     public static function form(Form $form): Form
     {

@@ -31,6 +31,7 @@
 >
     <a
         {{ \Filament\Support\generate_href_html($url, $shouldOpenUrlInNewTab) }}
+        @if ($active) aria-current="page" @endif
         x-on:click="window.matchMedia(`(max-width: 1024px)`).matches && $store.sidebar.close()"
         @if ($sidebarCollapsible)
             x-data="{ tooltip: false }"
@@ -47,23 +48,13 @@
         @endif
         @class([
             'fi-sidebar-item-button relative flex items-center justify-center gap-x-3 rounded-lg px-2 py-2 outline-none transition duration-75',
-            // INACTIVO: hover con fondo blanco suave
-            'hover:bg-white/10 focus-visible:bg-white/10' => filled($url) && ! $active,
-            // ACTIVO: fondo verde oscuro — sin bg-gray-100
-            'bg-white/10' => $active,
         ])
     >
         @if (filled($icon) && ((! $subGrouped) || $sidebarCollapsible))
             <x-filament::icon
                 :icon="($active && $activeIcon) ? $activeIcon : $icon"
                 :x-show="($subGrouped && $sidebarCollapsible) ? '! $store.sidebar.isOpen' : false"
-                @class([
-                    'fi-sidebar-item-icon h-6 w-6',
-                    // INACTIVO: blanco semitransparente
-                    'text-white/70' => ! $active,
-                    // ACTIVO: verde primario
-                    'text-primary-400' => $active,
-                ])
+                class="fi-sidebar-item-icon h-6 w-6"
             />
         @endif
 
@@ -105,10 +96,7 @@
             @endif
             @class([
                 'fi-sidebar-item-label flex-1 truncate text-sm font-medium',
-                // INACTIVO: blanco
-                'text-white/85' => ! $active,
-                // ACTIVO: verde
-                'text-primary-400 font-semibold' => $active,
+                'font-semibold' => $active,
             ])
         >
             {{ $slot }}

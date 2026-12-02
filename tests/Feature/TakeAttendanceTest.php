@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -26,19 +27,39 @@ class TakeAttendanceTest extends TestCase
             ->set('subjectId', $subject->id)
             ->set('lessons', 2)
             ->set("records.{$first->id}.ausencia_injustificada", 1)
-            ->set("records.{$second->id}.ausencia_injustificada", 3)
-            ->call('saveAll')
+            ->set("records.{$first->id}.tardia_injustificada", 3)
+            ->set("records.{$second->id}.ausencia_injustificada", 3);
+
+        $page->call('saveAll')
             ->assertNotified('Guardado con errores')
             ->assertSee('Las ausencias y escapes no pueden superar las lecciones del día.')
             ->assertSet("fieldStatus.{$first->id}.ausencia_injustificada", 'saved')
             ->assertSet("fieldStatus.{$second->id}.ausencia_injustificada", 'error');
 
-        $this->assertDatabaseHas('attendance_records', ['student_id' => $first->id, 'lessons' => 2]);
+        $page->assertSet("netTardias.{$first->id}", 3);
+
+        $record = AttendanceRecord::where('student_id', $first->id)->firstOrFail();
+        $this->assertSame(2, $record->lessons);
+        $this->assertDatabaseHas('audit_logs', [
+            'auditable_type' => AttendanceRecord::class,
+            'auditable_id' => $record->id,
+            'action' => 'created',
+        ]);
         $this->assertDatabaseMissing('attendance_records', ['student_id' => $second->id]);
 
-        $page->set("records.{$second->id}.ausencia_injustificada", 2)
-            ->call('saveAll')
-            ->assertNotified('Asistencia guardada');
+        $page->set("records.{$second->id}.ausencia_injustificada", 2);
+
+        DB::enableQueryLog();
+        try {
+            $page->call('saveAll');
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $page->assertNotified('Asistencia guardada');
+        $this->assertCount(1, array_filter($queries, fn (array $entry): bool => str_contains(strtolower($entry['query']), 'sum(tardia_injustificada)')));
 
         $this->assertDatabaseHas('attendance_records', ['student_id' => $second->id, 'ausencia_injustificada' => 2]);
     }

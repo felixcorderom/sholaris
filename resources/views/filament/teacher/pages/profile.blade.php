@@ -3,8 +3,8 @@
         {{ $this->form }}
 
         <div class="mt-6">
-            <x-filament::button type="submit" color="success">
-                Guardar Cambios
+            <x-filament::button type="submit" icon="heroicon-o-check">
+                Guardar cambios
             </x-filament::button>
         </div>
     </form>

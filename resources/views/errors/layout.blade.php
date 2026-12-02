@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', '404') - Scholaris</title>
+    <link rel="icon" type="image/png" href="{{ \App\Support\BrandAssets::faviconUrl() }}">
     <style>
         * {
             margin: 0;
@@ -65,15 +66,18 @@
         }
 
         .logo {
-            max-width: 150px;
+            width: min(15rem, 100%);
+            height: auto;
             margin-bottom: 2rem;
+            background: #f8fafb;
+            border-radius: .75rem;
         }
     </style>
 </head>
 
 <body>
     <div class="container">
-        <img src="/images/logo.png" alt="Scholaris" class="logo" onerror="this.style.display='none'">
+        <img src="{{ \App\Support\BrandAssets::logoUrl() }}" alt="Scholaris" class="logo" width="2172" height="724">
         <div class="error-code">@yield('code', '404')</div>
         <h1 class="message">@yield('title', 'Página no encontrada')</h1>
         <p class="description">@yield('message', 'La página que buscas no existe o ha sido movida.')</p>

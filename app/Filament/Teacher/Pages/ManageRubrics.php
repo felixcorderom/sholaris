@@ -22,11 +22,11 @@ class ManageRubrics extends Page implements HasForms
 {
     use InteractsWithForms;
 
-    protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
+    protected static ?string $navigationIcon = 'heroicon-o-adjustments-horizontal';
 
     protected static ?string $navigationLabel = 'Componentes Calificación';
 
-    protected static ?string $navigationGroup = 'Registro Académico';
+    protected static ?string $navigationGroup = 'Calificaciones';
 
     protected static ?string $title = 'Componentes de Calificación';
 
@@ -43,7 +43,7 @@ class ManageRubrics extends Page implements HasForms
         'trabajo_cotidiano' => 'Trabajo Cotidiano',
         'tareas' => 'Tareas',
         'pruebas' => 'Pruebas',
-        'asistencia' => 'Asistencia',
+        'asistencia' => EvaluationRubric::ATTENDANCE_NAME,
         'proyectos' => 'Proyectos',
     ];
 
@@ -117,7 +117,26 @@ class ManageRubrics extends Page implements HasForms
                             ->required()
                             ->live()
                             ->afterStateUpdated(fn (Get $get, Set $set) => $this->loadExisting($get, $set))
-                            ->helperText('Selecciona una o varias secciones. Los componentes se aplicarán a todas las que marques al guardar.'),
+                            ->helperText('Selecciona las secciones que recibirán esta configuración.'),
+                        Forms\Components\Placeholder::make('update_scope')
+                            ->label('Períodos que se actualizarán')
+                            ->content(function (Get $get): string {
+                                $academicYearId = $get('academic_year_id');
+
+                                if (! $academicYearId) {
+                                    return 'Selecciona un año lectivo.';
+                                }
+
+                                $periods = Semester::where('academic_year_id', $academicYearId)
+                                    ->where('school_id', app(CurrentSchool::class)->id())
+                                    ->orderBy('start_date')
+                                    ->pluck('name');
+
+                                return $periods->isEmpty()
+                                    ? 'El año elegido todavía no tiene períodos.'
+                                    : $periods->implode(', ');
+                            })
+                            ->columnSpanFull(),
                     ])->columns(2),
 
                 Forms\Components\Section::make('Componentes de Calificación')
@@ -149,11 +168,24 @@ class ManageRubrics extends Page implements HasForms
                                 $total = collect(array_keys(self::COMPONENTS))
                                     ->sum(fn ($field) => (float) ($get($field) ?? 0));
 
-                                return number_format($total, 2).'%';
+                                $difference = round(100 - $total, 2);
+
+                                return match (true) {
+                                    $difference > 0 => 'Falta asignar '.number_format($difference, 2).' %',
+                                    $difference < 0 => 'Reduce el total en '.number_format(abs($difference), 2).' %',
+                                    default => '100 % asignado',
+                                };
                             }),
                         Forms\Components\TextInput::make('passing_grade')
                             ->label('Nota de Aprobación')
                             ->numeric()->minValue(0)->maxValue(100)->required(),
+                        Forms\Components\Placeholder::make('inactive_components')
+                            ->label('Componentes con peso cero')
+                            ->content(fn (Get $get): string => collect(self::COMPONENTS)
+                                ->filter(fn (string $name, string $field): bool => (float) $get($field) === 0.0)
+                                ->values()
+                                ->implode(', ') ?: 'Todos los componentes tienen peso.')
+                            ->columnSpanFull(),
                     ])->columns(2),
             ])
             ->statePath('data');

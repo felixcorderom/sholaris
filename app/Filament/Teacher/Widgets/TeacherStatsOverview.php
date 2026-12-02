@@ -40,26 +40,16 @@ class TeacherStatsOverview extends BaseWidget
         });
 
         return [
-            Stat::make('Mis Materias', $stats['subjects'])
-                ->description('Materias asignadas')
-                ->descriptionIcon('heroicon-m-book-open')
-                ->color('primary'),
-            Stat::make('Mis Secciones', $stats['courses'])
-                ->description('Secciones donde enseño')
-                ->descriptionIcon('heroicon-m-academic-cap')
-                ->color('success'),
-            Stat::make('Lecciones Asignadas', $stats['lessons'])
-                ->description('Suma de lecciones de todos mis grupos')
-                ->descriptionIcon('heroicon-m-clock')
-                ->color('danger'),
-            Stat::make('Mis Estudiantes', $stats['students'])
-                ->description('Total de estudiantes')
-                ->descriptionIcon('heroicon-m-user-group')
-                ->color('warning'),
-            Stat::make('Calificaciones', $stats['grades'])
-                ->description('Notas registradas')
-                ->descriptionIcon('heroicon-m-clipboard-document-check')
-                ->color('info'),
+            Stat::make('Mis materias', $stats['subjects'])
+                ->icon('heroicon-o-book-open'),
+            Stat::make('Mis secciones', $stats['courses'])
+                ->icon('heroicon-o-rectangle-group'),
+            Stat::make('Lecciones asignadas', $stats['lessons'])
+                ->icon('heroicon-o-clock'),
+            Stat::make('Mis estudiantes', $stats['students'])
+                ->icon('heroicon-o-user-group'),
+            Stat::make('Calificaciones registradas', $stats['grades'])
+                ->icon('heroicon-o-clipboard-document-check'),
         ];
     }
 }

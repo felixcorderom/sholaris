@@ -27,7 +27,11 @@ class TeacherResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Profesores';
 
-    protected static ?string $navigationIcon = 'heroicon-o-users';
+    protected static ?string $navigationIcon = 'heroicon-o-identification';
+
+    protected static ?string $navigationGroup = 'Gestión académica';
+
+    protected static ?int $navigationSort = 20;
 
     public static function form(Form $form): Form
     {

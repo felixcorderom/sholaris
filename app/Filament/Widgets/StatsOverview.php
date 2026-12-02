@@ -2,6 +2,10 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Resources\CourseResource;
+use App\Filament\Resources\StudentResource;
+use App\Filament\Resources\SubjectResource;
+use App\Filament\Resources\TeacherResource;
 use App\Models\Course;
 use App\Models\Student;
 use App\Models\Subject;
@@ -44,22 +48,18 @@ class StatsOverview extends BaseWidget
         });
 
         return [
-            Stat::make('Total de Estudiantes', $stats['students'])
-                ->description('Estudiantes activos')
-                ->descriptionIcon('heroicon-m-user-group')
-                ->color('success'),
-            Stat::make('Total de Profesores', $stats['teachers'])
-                ->description('Profesores registrados')
-                ->descriptionIcon('heroicon-m-users')
-                ->color('primary'),
-            Stat::make('Total de Secciones', $stats['courses'])
-                ->description('Secciones activas')
-                ->descriptionIcon('heroicon-m-academic-cap')
-                ->color('warning'),
-            Stat::make('Total de Materias', $stats['subjects'])
-                ->description('Materias registradas')
-                ->descriptionIcon('heroicon-m-book-open')
-                ->color('info'),
+            Stat::make('Estudiantes activos', $stats['students'])
+                ->url(StudentResource::getUrl(panel: 'admin'))
+                ->icon('heroicon-o-user-group'),
+            Stat::make('Profesores', $stats['teachers'])
+                ->url(TeacherResource::getUrl(panel: 'admin'))
+                ->icon('heroicon-o-identification'),
+            Stat::make('Secciones activas', $stats['courses'])
+                ->url(CourseResource::getUrl(panel: 'admin'))
+                ->icon('heroicon-o-rectangle-group'),
+            Stat::make('Materias', $stats['subjects'])
+                ->url(SubjectResource::getUrl(panel: 'admin'))
+                ->icon('heroicon-o-book-open'),
         ];
     }
 }

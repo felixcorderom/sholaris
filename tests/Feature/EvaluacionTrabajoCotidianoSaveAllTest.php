@@ -46,7 +46,7 @@ class EvaluacionTrabajoCotidianoSaveAllTest extends TestCase
 
         EvaluationRubric::create([
             'course_id' => $course->id, 'semester_id' => $semester->id, 'subject_id' => $subject->id,
-            'name' => 'Trabajo Cotidiano', 'percentage' => 20, 'passing_grade' => 70, 'sort_order' => 0,
+            'name' => 'Trabajo Cotidiano', 'percentage' => 25, 'passing_grade' => 70, 'sort_order' => 0,
         ]);
 
         $student1 = Student::factory()->create(['school_id' => $school->id, 'course_id' => $course->id]);
@@ -58,13 +58,16 @@ class EvaluacionTrabajoCotidianoSaveAllTest extends TestCase
             ->set('subjectName', 'Matemáticas')
             ->set('courseId', $course->id)
             ->set('semesterId', $semester->id)
-            ->set("percentages.{$student1->id}", 45)
-            ->set("percentages.{$student2->id}", 50)
+            ->set("percentages.{$student1->id}", 20)
+            ->set("percentages.{$student2->id}", 23)
             ->call('saveAll')
-            ->assertNotified('Evaluación guardada');
+            ->assertNotified('Evaluación guardada')
+            ->call('loadRoster')
+            ->assertSet("percentages.{$student1->id}", 20.0)
+            ->assertSet("percentages.{$student2->id}", 23.0);
 
         $this->assertEquals(2, Grade::where('subject_id', $subject->id)->count());
-        $this->assertEquals(45.0, (float) Grade::where('student_id', $student1->id)->first()->grade);
-        $this->assertEquals(50.0, (float) Grade::where('student_id', $student2->id)->first()->grade);
+        $this->assertEquals(80.0, (float) Grade::where('student_id', $student1->id)->first()->grade);
+        $this->assertEquals(92.0, (float) Grade::where('student_id', $student2->id)->first()->grade);
     }
 }

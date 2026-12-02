@@ -14,13 +14,13 @@
 
         .letterhead {
             width: 100%;
-            border-bottom: 2px solid #1e6440;
+            border-bottom: 2px solid #214775;
             padding-bottom: 8px;
             margin-bottom: 14px;
         }
         .letterhead td { vertical-align: middle; }
-        .letterhead .logo { width: 64px; }
-        .letterhead .logo img { width: 56px; height: 56px; object-fit: contain; }
+        .letterhead .logo { width: 112px; }
+        .letterhead .logo img { max-width: 104px; max-height: 56px; }
         .letterhead .school-name { font-size: 13px; font-weight: bold; color: #0f172a; text-transform: uppercase; }
         .letterhead .school-meta { font-size: 8.5px; color: #64748b; line-height: 1.5; margin-top: 2px; }
 
@@ -28,7 +28,7 @@
             text-align: center;
             font-size: 13px;
             font-weight: bold;
-            color: #1e6440;
+            color: #214775;
             text-transform: uppercase;
             letter-spacing: 0.04em;
             margin: 6px 0 12px;

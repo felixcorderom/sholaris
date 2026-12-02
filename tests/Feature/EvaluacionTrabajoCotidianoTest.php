@@ -47,7 +47,7 @@ class EvaluacionTrabajoCotidianoTest extends TestCase
         // Trabajo Cotidiano rubric must already exist (configured via Componentes de Calificación)
         $rubric = EvaluationRubric::create([
             'course_id' => $course->id, 'semester_id' => $semester->id, 'subject_id' => $subject->id,
-            'name' => 'Trabajo Cotidiano', 'percentage' => 20, 'passing_grade' => 70, 'sort_order' => 0,
+            'name' => 'Trabajo Cotidiano', 'percentage' => 25, 'passing_grade' => 70, 'sort_order' => 0,
         ]);
 
         $student1 = Student::factory()->create(['school_id' => $school->id, 'course_id' => $course->id, 'id_number' => '402860804', 'last_name' => 'Aguilar', 'first_name' => 'José']);
@@ -61,20 +61,22 @@ class EvaluacionTrabajoCotidianoTest extends TestCase
             ->set('semesterId', $semester->id);
 
         // Roster loaded with both students
-        $component->assertSet('students.0.id_number', '402860804');
+        $component->assertSet('students.0.id_number', '402860804')
+            ->assertSee('% obtenido (máx. 25 %)')
+            ->set("percentages.{$student1->id}", 25.01)
+            ->call('saveField', $student1->id)
+            ->assertSet("fieldStatus.{$student1->id}", 'error');
+        $this->assertDatabaseMissing('grades', ['student_id' => $student1->id, 'rubric_id' => $rubric->id]);
 
         $component->set("percentages.{$student1->id}", 25)
             ->call('saveField', $student1->id);
-
 
         $grade = Grade::where('student_id', $student1->id)
             ->where('rubric_id', $rubric->id)
             ->first();
 
-        dump('Grade created: ' . ($grade ? 'yes, value=' . $grade->grade : 'NO'));
-
         $this->assertNotNull($grade);
-        $this->assertEquals(25, (float) $grade->grade);
+        $this->assertEquals(100, (float) $grade->grade);
         $this->assertEquals($subject->id, $grade->subject_id);
         $this->assertEquals($teacher->id, $grade->teacher_id);
         $this->assertEquals($semester->id, $grade->semester_id);

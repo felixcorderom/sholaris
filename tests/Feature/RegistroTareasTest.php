@@ -144,7 +144,9 @@ class RegistroTareasTest extends TestCase
         $gradeKey = ['student_id' => $student->id, 'rubric_id' => $rubric->id];
         $this->assertDatabaseHas('grades', $gradeKey + ['grade' => 40]);
 
-        $component->call('deleteAssessment', $task->id);
+        $component->call('mountAction', 'deleteAssessment', ['assessmentId' => $task->id])
+            ->assertSee('Eliminar '.$task->name)
+            ->call('callMountedAction');
 
         $this->assertDatabaseMissing('grades', $gradeKey);
 

@@ -19,6 +19,7 @@ use App\Observers\UserObserver;
 use App\Support\CurrentSchool;
 use Filament\Http\Responses\Auth\Contracts\LoginResponse as LoginResponseContract;
 use Filament\Notifications\Notification;
+use Filament\Support\Facades\FilamentIcon;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Permission\PermissionServiceProvider;
@@ -38,6 +39,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrap();
+
+        FilamentIcon::register([
+            'panels::sidebar.expand-button' => view('filament.sidebar-expand-icon'),
+        ]);
 
         // Business-rule violations thrown from model hooks inside any Livewire /
         // Filament action (create, edit, table and modal actions) are shown as a

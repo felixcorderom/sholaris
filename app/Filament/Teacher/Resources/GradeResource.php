@@ -26,9 +26,11 @@ class GradeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Calificaciones';
 
-    protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
+    protected static ?string $navigationIcon = 'heroicon-o-list-bullet';
 
-    protected static ?string $navigationLabel = 'Mis Calificaciones';
+    protected static ?string $navigationLabel = 'Mis calificaciones';
+
+    protected static ?string $navigationGroup = 'Calificaciones';
 
     protected static ?int $navigationSort = 10;
 

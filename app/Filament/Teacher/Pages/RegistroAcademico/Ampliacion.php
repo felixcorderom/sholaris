@@ -6,6 +6,8 @@ use Filament\Pages\Page;
 
 class Ampliacion extends Page
 {
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string $view = 'filament.pages.coming-soon';
 
     protected static ?string $navigationGroup = 'Registro Académico';

@@ -3,8 +3,8 @@
         {{ $this->form }}
 
         <div class="mt-6">
-            <x-filament::button type="submit" color="success">
-                Confirmar Centro
+            <x-filament::button type="submit" icon="heroicon-o-building-office-2">
+                Confirmar centro
             </x-filament::button>
         </div>
     </form>

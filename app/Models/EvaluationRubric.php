@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EvaluationRubric extends Model
 {
+    public const ATTENDANCE_NAME = 'Asistencia';
+
     protected $fillable = [
         'course_id',
         'semester_id',
@@ -48,6 +50,16 @@ class EvaluationRubric extends Model
                 throw new BusinessRuleException('La materia de la rúbrica debe pertenecer a la misma sección y centro.');
             }
         });
+    }
+
+    public function contributionForGrade(float $grade): float
+    {
+        return round($grade * (float) $this->percentage / 100, 2);
+    }
+
+    public function gradeForContribution(float $contribution): float
+    {
+        return round($contribution / (float) $this->percentage * 100, 2);
     }
 
     public function course(): BelongsTo

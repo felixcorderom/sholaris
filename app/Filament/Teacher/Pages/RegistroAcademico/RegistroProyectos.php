@@ -6,7 +6,7 @@ class RegistroProyectos extends RegistroEvaluaciones
 {
     protected static string $view = 'filament.teacher.pages.registro-academico.registro-proyectos';
 
-    protected static ?string $navigationGroup = 'Registro Académico';
+    protected static ?string $navigationGroup = 'Calificaciones';
 
     protected static ?string $navigationIcon = 'heroicon-o-folder';
 

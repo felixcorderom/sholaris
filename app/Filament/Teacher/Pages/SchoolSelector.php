@@ -28,11 +28,7 @@ class SchoolSelector extends Page implements HasForms
 
     public ?array $data = [];
 
-    public static function shouldRegisterNavigation(): bool
-    {
-        // Only show if teacher belongs to more than one school
-        return Auth::check() && Auth::user()->schools()->count() > 1;
-    }
+    protected static bool $shouldRegisterNavigation = false;
 
     public function mount(): void
     {
@@ -42,9 +38,7 @@ class SchoolSelector extends Page implements HasForms
 
     public function form(Form $form): Form
     {
-        $schools = Auth::user()
-            ->schools()
-            ->pluck('name', 'schools.id');
+        $schools = app(CurrentSchool::class)->optionsFor(Auth::user());
 
         return $form
             ->schema([
@@ -68,7 +62,7 @@ class SchoolSelector extends Page implements HasForms
 
         $school = School::find($data['school_id']);
 
-        if (! $school || ! Auth::user()->schools()->where('schools.id', $data['school_id'])->exists()) {
+        if (! $school || ! app(CurrentSchool::class)->userCanAccess(Auth::user(), $school->id)) {
             Notification::make()
                 ->danger()
                 ->title('Acceso denegado')
