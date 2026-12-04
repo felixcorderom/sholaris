@@ -43,9 +43,10 @@
 
 .sch-login-photo-text span {
     display: block;
-    max-inline-size: 33ch;
+    font-size: clamp(.875rem, 1.64vw, 1.7rem);
     line-height: 1.45;
     color: #eef4fd;
+    white-space: nowrap;
 }
 
 .sch-login-content {
