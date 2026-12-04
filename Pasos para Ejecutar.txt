@@ -5,6 +5,14 @@ Para usar los datos de demostración en una base local, ejecuta:
     php artisan migrate
     php artisan db:seed --class=DemoSeeder
     npm ci
-    composer dev:fast
 
-Abre http://127.0.0.1:8000. Las identificaciones de demostración están en README.md.
+Luego arranca la aplicación en el puerto 8001 (el 8000 lo ocupa otro proyecto),
+cada comando en su propia terminal:
+
+    php artisan serve --port=8001
+    npm run dev
+
+Abre http://127.0.0.1:8001. Las identificaciones de demostración están en README.md.
+
+Nota: no uses "composer dev:fast", porque arranca el servidor en el puerto 8000.
+El APP_URL del archivo .env debe ser http://127.0.0.1:8001.
