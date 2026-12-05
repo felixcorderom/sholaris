@@ -428,14 +428,16 @@ abstract class RegistroEvaluaciones extends Page
     {
         $key = "{$assessmentId}_{$studentId}";
         $value = $this->scores[$key] ?? null;
-
-        if ($value === null || $value === '') {
-            return;
-        }
-
         $definition = $this->assessments[$assessmentId] ?? null;
 
         if (! $definition) {
+            return;
+        }
+
+        // An emptied cell clears the score, so a mistyped one can be undone.
+        if ($value === null || (is_string($value) && trim($value) === '')) {
+            $this->clearScore($assessmentId, $studentId);
+
             return;
         }
 
@@ -469,6 +471,32 @@ abstract class RegistroEvaluaciones extends Page
             }, 3);
 
             $this->fieldStatus[$key] = 'saved';
+        } catch (\Exception) {
+            $this->fieldStatus[$key] = 'error';
+        }
+    }
+
+    private function clearScore(int $assessmentId, int $studentId): void
+    {
+        $key = "{$assessmentId}_{$studentId}";
+
+        try {
+            $subjectId = $this->resolveSubjectId();
+            $rubric = $subjectId ? $this->resolveRubric($subjectId) : null;
+            abort_unless($rubric, 403);
+
+            DB::transaction(function () use ($rubric, $assessmentId, $studentId): void {
+                EvaluationRubric::whereKey($rubric->id)->where('is_active', true)->lockForUpdate()->firstOrFail();
+                $assessment = $this->rubricAssessments($rubric)->findOrFail($assessmentId);
+
+                $assessment->scores()->where('student_id', $studentId)->get()->each->delete();
+
+                // Drops the component grade too when this was the student's last score.
+                $this->recalculateGrades($rubric, collect([$studentId]));
+            }, 3);
+
+            $this->scores[$key] = null;
+            $this->fieldStatus[$key] = 'new';
         } catch (\Exception) {
             $this->fieldStatus[$key] = 'error';
         }
@@ -580,6 +608,12 @@ abstract class RegistroEvaluaciones extends Page
         return $hasAny ? self::capTotal($total) : null;
     }
 
+    /** Sum of the weights of the loaded assessments; the view warns while it isn't 100. */
+    public function getWeightTotalProperty(): float
+    {
+        return round(array_sum(array_column($this->assessments, 'weight_percentage')), 2);
+    }
+
     private static function capTotal(float $total): float
     {
         return round(min(100, $total), 2);
@@ -624,18 +658,32 @@ abstract class RegistroEvaluaciones extends Page
     // ── Excel export ─────────────────────────────────────────────
     public function downloadExcel(): ?BinaryFileResponse
     {
-        if (empty($this->students)) {
+        $subjectId = $this->resolveSubjectId();
+        $rubric = $subjectId ? $this->resolveRubric($subjectId, activeOnly: false) : null;
+
+        if (! $rubric || empty($this->students)) {
             Notification::make()->warning()->title('Nada que exportar')->send();
 
             return null;
         }
 
+        // Export what is saved, not what is on screen: cells edited but not
+        // saved yet, or that failed validation, must not reach the file.
+        $assessments = $this->rubricAssessments($rubric)->orderBy('sort_order')->orderBy('id')->get();
+        $saved = AssessmentScore::whereIn('assessment_id', $assessments->pluck('id'))
+            ->whereIn('student_id', array_column($this->students, 'id'))
+            ->whereNotNull('points')
+            ->get()
+            ->mapWithKeys(fn (AssessmentScore $score): array => [
+                "{$score->assessment_id}_{$score->student_id}" => (float) $score->points,
+            ]);
+
         $headings = ['Cédula', 'Nombre'];
 
-        foreach ($this->assessments as $definition) {
-            $headings[] = "Pts {$definition['name']}";
-            $headings[] = "Nota {$definition['name']}";
-            $headings[] = "% {$definition['name']}";
+        foreach ($assessments as $assessment) {
+            $headings[] = "Pts {$assessment->name}";
+            $headings[] = "Nota {$assessment->name}";
+            $headings[] = "% {$assessment->name}";
         }
 
         $headings[] = '% Porcentaje Final';
@@ -644,15 +692,23 @@ abstract class RegistroEvaluaciones extends Page
 
         foreach ($this->students as $student) {
             $row = [$student['id_number'], $student['name']];
+            $total = 0.0;
+            $hasAny = false;
 
-            foreach (array_keys($this->assessments) as $assessmentId) {
-                $row[] = $this->scores["{$assessmentId}_{$student['id']}"] ?? null;
-                $row[] = $this->computeNota($assessmentId, $student['id']);
-                $row[] = $this->computeContribution($assessmentId, $student['id']);
+            foreach ($assessments as $assessment) {
+                $points = $saved->get("{$assessment->id}_{$student['id']}");
+                $nota = $points === null ? null : AssessmentGrading::grade($points, (float) $assessment->max_points);
+                $contribution = $nota === null ? null : AssessmentGrading::contribution($nota, (float) $assessment->weight_percentage);
+
+                array_push($row, $points, $nota, $contribution);
+
+                if ($contribution !== null) {
+                    $hasAny = true;
+                    $total += $contribution;
+                }
             }
 
-            $row[] = $this->computeFinalPercentage($student['id']);
-
+            $row[] = $hasAny ? self::capTotal($total) : null;
             $rows[] = $row;
         }
 

@@ -45,6 +45,8 @@ class GradeResource extends Resource
 
                         // 1. Materia — determina sección, estudiantes y rubros disponibles
                         Forms\Components\Select::make('subject_id')
+                            // Checked on create (CreateGrade); they define which grade this is.
+                            ->disabledOn('edit')
                             ->label('Materia')
                             ->options(function () {
                                 return Subject::where('teacher_id', Auth::id())
@@ -66,6 +68,7 @@ class GradeResource extends Resource
 
                         // 2. Semestre — filtra los rubros disponibles
                         Forms\Components\Select::make('semester_id')
+                            ->disabledOn('edit')
                             ->label('Semestre')
                             ->options(fn () => Semester::where('school_id', app(CurrentSchool::class)->id())
                                 ->orderByDesc('start_date')
@@ -79,6 +82,7 @@ class GradeResource extends Resource
 
                         // 3. Estudiante — solo los de la sección de la materia seleccionada
                         Forms\Components\Select::make('student_id')
+                            ->disabledOn('edit')
                             ->label('Estudiante')
                             ->options(function (Get $get) {
                                 $subjectId = $get('subject_id');
@@ -105,6 +109,7 @@ class GradeResource extends Resource
 
                         // 4. Rubro — filtrado por sección y semestre
                         Forms\Components\Select::make('rubric_id')
+                            ->disabledOn('edit')
                             ->label('Rubro de Evaluación')
                             ->options(function (Get $get) {
                                 $subjectId = $get('subject_id');
@@ -122,6 +127,7 @@ class GradeResource extends Resource
                                     ->where('semester_id', $semesterId)
                                     ->where('subject_id', $subjectId)
                                     ->where('is_active', true)
+                                    ->whereNotIn('name', EvaluationRubric::CALCULATED_NAMES)
                                     ->orderBy('sort_order')
                                     ->get()
                                     ->mapWithKeys(fn ($r) => [
@@ -129,9 +135,11 @@ class GradeResource extends Resource
                                     ]);
                             })
                             ->required()
+                            ->in(fn (Forms\Components\Select $component): array => array_keys($component->getOptions()))
+                            ->validationMessages(['in' => 'Elige un componente de la lista. Tareas, Pruebas y Proyectos se califican desde su registro.'])
                             ->helperText(fn (Get $get) => (! $get('subject_id') || ! $get('semester_id'))
                                 ? 'Selecciona materia y semestre primero'
-                                : null),
+                                : 'Tareas, Pruebas y Proyectos se calculan desde su registro y no se ingresan aquí.'),
 
                         // 5. Nota
                         Forms\Components\TextInput::make('grade')
@@ -155,7 +163,7 @@ class GradeResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query->with(['student', 'subject', 'rubric', 'semester']))
-            ->checkIfRecordIsSelectableUsing(fn (Grade $record): bool => $record->rubric?->is_active !== false)
+            ->checkIfRecordIsSelectableUsing(fn (Grade $record): bool => static::canChangeByHand($record))
             ->columns([
                 Tables\Columns\TextColumn::make('subject.name')
                     ->label('Materia')
@@ -198,14 +206,29 @@ class GradeResource extends Resource
                     )->pluck('name', 'id')),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\EditAction::make()
+                    ->visible(fn (Grade $record): bool => static::canChangeByHand($record)),
+                Tables\Actions\DeleteAction::make()
+                    ->visible(fn (Grade $record): bool => static::canChangeByHand($record)),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->using(fn ($records) => $records->filter(fn (Grade $record): bool => static::canChangeByHand($record))->each->delete()),
                 ]),
             ]);
+    }
+
+    /**
+     * A grade can be edited here unless its component is archived or is
+     * calculated from the Registro de Tareas / Pruebas / Proyectos: editing
+     * those by hand would be overwritten (or deleted) at the next recalculation.
+     */
+    public static function canChangeByHand(Grade $record): bool
+    {
+        $rubric = $record->rubric;
+
+        return ! $rubric || ($rubric->is_active && ! $rubric->isCalculated());
     }
 
     public static function getEloquentQuery(): Builder
