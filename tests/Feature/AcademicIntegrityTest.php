@@ -6,6 +6,7 @@ use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
 use App\Models\Course;
 use App\Models\School;
+use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
@@ -61,8 +62,16 @@ class AcademicIntegrityTest extends TestCase
             'name' => 'Ciencias',
         ]);
         $student = Student::factory()->create(['school_id' => $school->id, 'course_id' => $course->id]);
+        $semester = Semester::create([
+            'school_id' => $school->id,
+            'name' => 'I Semestre',
+            'start_date' => now()->subMonth()->toDateString(),
+            'end_date' => now()->addMonth()->toDateString(),
+            'is_active' => true,
+        ]);
 
         $record = AttendanceRecord::create([
+            'semester_id' => $semester->id,
             'school_id' => $school->id,
             'teacher_id' => $teacher->id,
             'subject_id' => $subject->id,

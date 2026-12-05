@@ -78,9 +78,20 @@ class TakeAttendance extends Page
             ->pluck('name', 'id')
             ->toArray();
 
-        $this->date = now()->toDateString();
-        $this->semesterId = Semester::when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
-            ->where('is_active', true)
+        $this->date = today()->toDateString();
+        $this->semesterId = $this->semesterForDate($this->date)
+            ?? Semester::when($schoolId, fn ($q) => $q->where('school_id', $schoolId))
+                ->where('is_active', true)
+                ->value('id');
+    }
+
+    /** The school's semester whose dates include $date, if any. */
+    private function semesterForDate(string $date): ?int
+    {
+        return Semester::where('school_id', app(CurrentSchool::class)->id())
+            ->whereDate('start_date', '<=', $date)
+            ->whereDate('end_date', '>=', $date)
+            ->orderByDesc('is_active')
             ->value('id');
     }
 
@@ -126,6 +137,11 @@ class TakeAttendance extends Page
 
     public function updatedDate(): void
     {
+        // Follow the date: a record must fall inside its semester (AttendanceRecord).
+        if ($this->date && ($semesterId = $this->semesterForDate($this->date))) {
+            $this->semesterId = $semesterId;
+        }
+
         if ($this->subjectId) {
             $this->loadAttendance();
         }

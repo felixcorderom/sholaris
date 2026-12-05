@@ -56,7 +56,40 @@ class Assessment extends Model
             if (! $rubric || $rubric->course_id !== $assessment->course_id || $rubric->subject_id !== $assessment->subject_id || $rubric->semester_id !== $assessment->semester_id) {
                 throw new BusinessRuleException('El componente de la prueba debe pertenecer a la misma materia, sección y periodo.');
             }
+
+            self::guardWeightTotal($assessment);
         });
+    }
+
+    /**
+     * The weights of a component's assessments can't add up to more than 100 %:
+     * the extra used to be cut off silently when the grade was calculated.
+     * A save that doesn't raise the total is still allowed, so a component
+     * that is already over 100 % can be fixed one assessment at a time.
+     */
+    private static function guardWeightTotal(Assessment $assessment): void
+    {
+        $others = (float) self::where('rubric_id', $assessment->rubric_id)
+            ->when($assessment->exists, fn ($query) => $query->whereKeyNot($assessment->getKey()))
+            ->sum('weight_percentage');
+
+        $newTotal = round($others + (float) $assessment->weight_percentage, 2);
+        $oldTotal = round($others + ($assessment->exists ? (float) $assessment->getOriginal('weight_percentage') : 0), 2);
+
+        if ($newTotal > 100 && $newTotal > $oldTotal) {
+            $available = max(0, round(100 - $others, 2));
+
+            throw new BusinessRuleException(
+                'Los porcentajes de las evaluaciones de este componente sumarían '
+                .self::formatPercentage($newTotal).' %. El máximo es 100 %; '
+                .'el porcentaje disponible es '.self::formatPercentage($available).' %.'
+            );
+        }
+    }
+
+    private static function formatPercentage(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
     }
 
     public function school(): BelongsTo

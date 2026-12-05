@@ -91,6 +91,8 @@
 </div>
 @endif
 
+@include('filament.teacher.pages.registro-academico.partials.weight-total')
+
 {{-- ══════════════ EMPTY STATES / TABLE ══════════════ --}}
 @if ($rubricConfigured && ! $rubricActive)
     <p class="mb-3 text-sm text-gray-600">Componente desactivado. Puedes consultar y exportar las notas registradas.</p>

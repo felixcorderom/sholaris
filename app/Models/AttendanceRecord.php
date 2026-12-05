@@ -44,9 +44,28 @@ class AttendanceRecord extends Model
                 throw new BusinessRuleException('El registro de asistencia contiene relaciones incompatibles.');
             }
 
-            $semester = $record->semester_id ? $record->relationForSave($record->semester()) : null;
-            if ($record->semester_id && (! $semester || $semester->school_id !== $record->school_id)) {
+            // Without a semester the record is invisible in the attendance report
+            // and its tardies would be summed over the student's whole history.
+            if (! $record->semester_id) {
+                throw new BusinessRuleException('Selecciona el semestre de la asistencia. Si no aparece ninguno, pide al administrador que active el semestre actual.');
+            }
+
+            $semester = $record->relationForSave($record->semester());
+            if (! $semester || $semester->school_id !== $record->school_id) {
                 throw new BusinessRuleException('El semestre de asistencia debe pertenecer al mismo centro.');
+            }
+
+            $date = $record->date?->copy()->startOfDay();
+
+            if (! $date || $date->isAfter(today())) {
+                throw new BusinessRuleException('No se puede registrar asistencia en una fecha futura.');
+            }
+
+            if ($date->lt($semester->start_date->copy()->startOfDay()) || $date->gt($semester->end_date->copy()->startOfDay())) {
+                throw new BusinessRuleException(
+                    "La fecha debe estar dentro del {$semester->name} ("
+                    .$semester->start_date->format('d/m/Y').' – '.$semester->end_date->format('d/m/Y').').'
+                );
             }
 
             if (($record->ausencia_injustificada + $record->ausencia_justificada + $record->escape) > $record->lessons) {
@@ -113,10 +132,15 @@ class AttendanceRecord extends Model
      */
     public static function getNetTardiasInjustificadas(int $studentId, int $subjectId, ?int $semesterId): int
     {
+        // Tardies are counted per semester; without one there is nothing to add up.
+        if (! $semesterId) {
+            return 0;
+        }
+
         $records = self::where('student_id', $studentId)
             ->where('subject_id', $subjectId)
             ->when(app(CurrentSchool::class)->id(), fn ($q, $schoolId) => $q->where('school_id', $schoolId))
-            ->when($semesterId, fn ($q) => $q->where('semester_id', $semesterId))
+            ->where('semester_id', $semesterId)
             ->get(['tardia_injustificada', 'tardia_justificada']);
 
         $totalTI = $records->sum('tardia_injustificada');
@@ -139,14 +163,14 @@ class AttendanceRecord extends Model
      */
     public static function getNetTardiasInjustificadasBatch(array $studentIds, int $subjectId, ?int $semesterId): array
     {
-        if (empty($studentIds)) {
+        if (empty($studentIds) || ! $semesterId) {
             return [];
         }
 
         return self::whereIn('student_id', $studentIds)
             ->where('subject_id', $subjectId)
             ->when(app(CurrentSchool::class)->id(), fn ($q, $schoolId) => $q->where('school_id', $schoolId))
-            ->when($semesterId, fn ($q) => $q->where('semester_id', $semesterId))
+            ->where('semester_id', $semesterId)
             ->selectRaw('student_id, SUM(tardia_injustificada) as total_ti, SUM(tardia_justificada) as total_tj')
             ->groupBy('student_id')
             ->get()
