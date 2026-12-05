@@ -10,6 +10,14 @@ class EvaluationRubric extends Model
 {
     public const ATTENDANCE_NAME = 'Asistencia';
 
+    /**
+     * Components whose grade is calculated from the scores entered in the
+     * Registro de Tareas / Pruebas / Proyectos pages (RegistroEvaluaciones).
+     * Their Grade rows are owned by that calculation, so they can't be
+     * created, edited or deleted by hand.
+     */
+    public const CALCULATED_NAMES = ['Tareas', 'Pruebas', 'Proyectos'];
+
     protected $fillable = [
         'course_id',
         'semester_id',
@@ -50,6 +58,11 @@ class EvaluationRubric extends Model
                 throw new BusinessRuleException('La materia de la rúbrica debe pertenecer a la misma sección y centro.');
             }
         });
+    }
+
+    public function isCalculated(): bool
+    {
+        return in_array($this->name, self::CALCULATED_NAMES, true);
     }
 
     public function contributionForGrade(float $grade): float

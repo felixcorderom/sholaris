@@ -25,6 +25,7 @@
         <div>
             <label for="attendance-date" class="sch-filter-label">Fecha</label>
             <input type="date" id="attendance-date" wire:model.live="date"
+                   max="{{ today()->toDateString() }}"
                    class="sch-standalone-filter">
         </div>
 

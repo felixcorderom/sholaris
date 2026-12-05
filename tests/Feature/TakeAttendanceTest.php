@@ -6,6 +6,7 @@ use App\Filament\Teacher\Pages\TakeAttendance;
 use App\Models\AttendanceRecord;
 use App\Models\Course;
 use App\Models\School;
+use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
@@ -111,6 +112,14 @@ class TakeAttendanceTest extends TestCase
         $teacher = User::factory()->create(['school_id' => $school->id]);
         $teacher->assignRole('teacher');
         $course = Course::factory()->create(['school_id' => $school->id]);
+        // Attendance must belong to a semester that contains its date.
+        Semester::create([
+            'school_id' => $school->id,
+            'name' => 'I Semestre',
+            'start_date' => now()->subMonth()->toDateString(),
+            'end_date' => now()->addMonth()->toDateString(),
+            'is_active' => true,
+        ]);
         $subject = Subject::create([
             'name' => 'Matemáticas',
             'course_id' => $course->id,
