@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Exceptions\BusinessRuleException;
+use App\Support\PassingGrade;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -96,11 +97,12 @@ class Grade extends Model
 
     public function getGradeStatusAttribute(): string
     {
-        return $this->grade >= 70 ? 'Aprobado' : 'Reprobado';
+        return $this->isPassing() ? 'Aprobado' : 'Reprobado';
     }
 
+    /** Against the school's passing grade (Configuración del Centro). */
     public function isPassing(): bool
     {
-        return $this->grade >= 70;
+        return app(PassingGrade::class)->isPassing((float) $this->grade, $this->school_id);
     }
 }

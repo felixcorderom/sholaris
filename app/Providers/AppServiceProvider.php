@@ -17,6 +17,7 @@ use App\Observers\StudentObserver;
 use App\Observers\SubjectObserver;
 use App\Observers\UserObserver;
 use App\Support\CurrentSchool;
+use App\Support\PassingGrade;
 use Filament\Http\Responses\Auth\Contracts\LoginResponse as LoginResponseContract;
 use Filament\Notifications\Notification;
 use Filament\Support\Facades\FilamentIcon;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->register(PermissionServiceProvider::class);
         $this->app->bind(LoginResponseContract::class, LoginResponse::class);
         $this->app->singleton(CurrentSchool::class);
+        $this->app->scoped(PassingGrade::class);
     }
 
     public function boot(): void

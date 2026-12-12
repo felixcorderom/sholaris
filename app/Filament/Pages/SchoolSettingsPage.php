@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\SchoolSettings;
 use App\Support\CurrentSchool;
+use App\Support\PassingGrade;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -33,7 +34,7 @@ class SchoolSettingsPage extends Page implements HasForms
     public function mount(): void
     {
         $settings = SchoolSettings::where('school_id', app(CurrentSchool::class)->id())->first();
-        $this->form->fill($settings?->toArray());
+        $this->form->fill(($settings?->toArray() ?? []) + ['passing_grade' => PassingGrade::DEFAULT]);
     }
 
     public function form(Form $form): Form
@@ -97,6 +98,21 @@ class SchoolSettingsPage extends Page implements HasForms
                             ->placeholder('Nombre completo del Asistente')
                             ->maxLength(255),
                     ])->columns(2),
+
+                Forms\Components\Section::make('Evaluación')
+                    ->icon('heroicon-o-academic-cap')
+                    ->description('Reglas de calificación de todo el centro')
+                    ->schema([
+                        Forms\Components\TextInput::make('passing_grade')
+                            ->label('Nota de aprobación')
+                            ->numeric()
+                            ->minValue(1)
+                            ->maxValue(100)
+                            ->step(0.01)
+                            ->required()
+                            ->suffix('/ 100')
+                            ->helperText('Se usa en todas las materias y secciones del centro: estado Aprobado/Reprobado, colores de las notas y alertas de nota baja. Los docentes no la pueden cambiar.'),
+                    ]),
 
                 Forms\Components\Section::make('Contacto Institucional')
                     ->icon('heroicon-o-phone')

@@ -12,7 +12,8 @@ use App\Models\Subject;
 
 class FinalGradeReport
 {
-    public function build(Subject $subject, Semester $semester): array
+    /** @param  int|null  $studentId  only this student's row (e.g. for the low-grade alert) */
+    public function build(Subject $subject, Semester $semester, ?int $studentId = null): array
     {
         $context = [
             'school_id' => $subject->school_id,
@@ -30,6 +31,7 @@ class FinalGradeReport
 
         $students = Student::where('school_id', $subject->school_id)
             ->where('course_id', $subject->course_id)
+            ->when($studentId, fn ($query) => $query->whereKey($studentId))
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->orderBy('id')

@@ -186,7 +186,7 @@ class GradeResource extends Resource
                 Tables\Columns\TextColumn::make('grade')
                     ->label('Nota')
                     ->badge()
-                    ->color(fn (string $state): string => $state >= 70 ? 'success' : 'danger')
+                    ->color(fn (Grade $record): string => $record->isPassing() ? 'success' : 'danger')
                     ->sortable(),
             ])
             ->filters([

@@ -101,14 +101,13 @@ class AttendanceReport extends Page
                 SUM(tardia_justificada) as total_tj,
                 SUM("escape") as total_esc,
                 SUM(lessons) as total_lecciones,
-                SUM(lessons - ausencia_injustificada - "escape") as total_presente')
+                SUM(GREATEST(0, lessons - ausencia_injustificada - ausencia_justificada - "escape")) as total_presente')
             ->groupBy('student_id')
             ->get()
             ->keyBy('student_id');
 
         foreach ($students as $student) {
             $t = $totals->get($student->id);
-            $netTardias = max(0, (int) ($t->total_ti ?? 0) - (int) ($t->total_tj ?? 0));
 
             $this->rows[] = [
                 'name' => $student->last_name.', '.$student->first_name,
@@ -117,7 +116,8 @@ class AttendanceReport extends Page
                 'tardia_injustificada' => (int) ($t->total_ti ?? 0),
                 'tardia_justificada' => (int) ($t->total_tj ?? 0),
                 'escape' => (int) ($t->total_esc ?? 0),
-                'ausencias_generadas' => (int) floor($netTardias / 3),
+                // Justified tardies don't cancel unexcused ones (REA).
+                'ausencias_generadas' => AttendanceRecord::absencesFromTardies((int) ($t->total_ti ?? 0)),
                 'lecciones' => (int) ($t->total_lecciones ?? 0),
                 'presente' => (int) ($t->total_presente ?? 0),
             ];

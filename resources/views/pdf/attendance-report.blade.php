@@ -155,7 +155,7 @@
     </table>
 
     <p class="legend">
-        AI: Ausencia Injustificada · Aus. Just.: Ausencia Justificada · Tard.: Tardía · "(+N AI)": ausencias injustificadas generadas por acumulación de 3 tardías injustificadas netas.
+        AI: Ausencia Injustificada · Aus. Just.: Ausencia Justificada · Tard.: Tardía · "(+N AI)": ausencias injustificadas generadas por cada 3 tardías injustificadas (las justificadas no restan) · Presente: lecciones sin ausencias ni escapes.
     </p>
 
     <div class="footer">
