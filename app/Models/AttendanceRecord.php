@@ -118,48 +118,56 @@ class AttendanceRecord extends Model
 
     // ── Business logic ─────────────────────────────────────────
 
+    /** REA: every 3 unexcused tardies count as 1 unexcused absence. */
+    public const TARDIES_PER_ABSENCE = 3;
+
+    /**
+     * Lessons the student was actually in class. A justified absence isn't
+     * penalized, but the student still wasn't present.
+     */
+    public static function presentLessons(int $lessons, int $ausenciaInjustificada, int $ausenciaJustificada, int $escape): int
+    {
+        return max(0, $lessons - $ausenciaInjustificada - $ausenciaJustificada - $escape);
+    }
+
     /** Lecciones presentes efectivas */
     public function getPresente(): int
     {
-        return max(0, $this->lessons
-            - $this->ausencia_injustificada
-            - $this->escape);
+        return self::presentLessons(
+            (int) $this->lessons,
+            (int) $this->ausencia_injustificada,
+            (int) $this->ausencia_justificada,
+            (int) $this->escape,
+        );
+    }
+
+    /** Ausencias injustificadas generadas por $tardias tardías injustificadas acumuladas. */
+    public static function absencesFromTardies(int $tardias): int
+    {
+        return intdiv(max(0, $tardias), self::TARDIES_PER_ABSENCE);
     }
 
     /**
-     * Tardías injustificadas netas acumuladas del estudiante en este semestre/materia.
-     * Cada 3 netas generan 1 ausencia injustificada.
+     * Tardías injustificadas acumuladas del estudiante en este semestre/materia.
+     * Las justificadas no penalizan ni restan.
      */
     public static function getNetTardiasInjustificadas(int $studentId, int $subjectId, ?int $semesterId): int
     {
-        // Tardies are counted per semester; without one there is nothing to add up.
-        if (! $semesterId) {
-            return 0;
-        }
-
-        $records = self::where('student_id', $studentId)
-            ->where('subject_id', $subjectId)
-            ->when(app(CurrentSchool::class)->id(), fn ($q, $schoolId) => $q->where('school_id', $schoolId))
-            ->where('semester_id', $semesterId)
-            ->get(['tardia_injustificada', 'tardia_justificada']);
-
-        $totalTI = $records->sum('tardia_injustificada');
-        $totalTJ = $records->sum('tardia_justificada');
-
-        return max(0, $totalTI - $totalTJ);
+        return self::getNetTardiasInjustificadasBatch([$studentId], $subjectId, $semesterId)[$studentId] ?? 0;
     }
 
-    /** Ausencias injustificadas generadas por acumulación de tardías (cada 3 TI netas = 1 AI) */
+    /** Ausencias injustificadas generadas por acumulación de tardías (cada 3 TI = 1 AI) */
     public static function getAusenciasGeneradasPorTardias(int $studentId, int $subjectId, ?int $semesterId): int
     {
-        return (int) floor(self::getNetTardiasInjustificadas($studentId, $subjectId, $semesterId) / 3);
+        return self::absencesFromTardies(self::getNetTardiasInjustificadas($studentId, $subjectId, $semesterId));
     }
 
     /**
-     * Tardías injustificadas netas acumuladas para varios estudiantes a la vez (evita N+1).
+     * Tardías injustificadas acumuladas para varios estudiantes a la vez (evita N+1).
+     * Se cuentan por semestre: sin semestre no hay nada que acumular.
      *
      * @param  array<int>  $studentIds
-     * @return array<int, int> [studentId => netTardias]
+     * @return array<int, int> [studentId => tardías injustificadas]
      */
     public static function getNetTardiasInjustificadasBatch(array $studentIds, int $subjectId, ?int $semesterId): array
     {
@@ -171,12 +179,10 @@ class AttendanceRecord extends Model
             ->where('subject_id', $subjectId)
             ->when(app(CurrentSchool::class)->id(), fn ($q, $schoolId) => $q->where('school_id', $schoolId))
             ->where('semester_id', $semesterId)
-            ->selectRaw('student_id, SUM(tardia_injustificada) as total_ti, SUM(tardia_justificada) as total_tj')
+            ->selectRaw('student_id, SUM(tardia_injustificada) as total_ti')
             ->groupBy('student_id')
             ->get()
-            ->mapWithKeys(fn ($row) => [
-                $row->student_id => max(0, $row->total_ti - $row->total_tj),
-            ])
+            ->mapWithKeys(fn ($row) => [$row->student_id => (int) $row->total_ti])
             ->toArray();
     }
 }

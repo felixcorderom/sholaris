@@ -154,7 +154,7 @@
                         <p class="mt-1 max-w-64 whitespace-normal text-xs font-medium text-red-700">{{ $rowErrors[$sid] }}</p>
                     @endif
                     @if ($aiGeneradas > 0)
-                        <span title="{{ $netTardias }} tardías netas → {{ $aiGeneradas }} aus. generada(s)"
+                        <span title="{{ $netTardias }} tardías injustificadas en el semestre → {{ $aiGeneradas }} aus. generada(s)"
                               class="ml-1 text-orange-500 text-xs font-bold">+{{ $aiGeneradas }} aus. por tardías</span>
                     @endif
                 </th>
@@ -187,7 +187,7 @@
                            wire:dirty.class="f-modified"
                            wire:keydown.enter.prevent="saveField({{ $sid }})"
                            class="att-input {{ $this->getFieldClass($sid, 'tardia_injustificada') }}"
-                           title="Acumuladas: {{ $netTardias }} netas. Cada 3 = 1 ausencia.">
+                           title="Acumuladas en el semestre: {{ $netTardias }}. Cada 3 = 1 ausencia injustificada.">
                 </td>
 
                 {{-- Tardía Justificada --}}

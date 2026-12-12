@@ -35,6 +35,9 @@ class AdminPanelProvider extends PanelProvider
             ->font('Plus Jakarta Sans')
             ->darkMode(false)
             ->sidebarCollapsibleOnDesktop()
+            // Bell for alerts such as LowGradeAlert (Alerta: Nota final baja).
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('60s')
             ->navigationGroups(['Gestión académica', 'Configuración'])
             ->colors([
                 'primary' => Color::hex('#146147'),

@@ -7,6 +7,7 @@ use App\Models\EvaluationRubric;
 use App\Models\Semester;
 use App\Models\Subject;
 use App\Support\CurrentSchool;
+use App\Support\PassingGrade;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -58,7 +59,6 @@ class ManageRubrics extends Page implements HasForms
                 'section_course_ids' => [],
             ],
             array_fill_keys(array_keys(self::COMPONENTS), 0),
-            ['passing_grade' => 70],
         ));
     }
 
@@ -130,11 +130,16 @@ class ManageRubrics extends Page implements HasForms
                                 $periods = Semester::where('academic_year_id', $academicYearId)
                                     ->where('school_id', app(CurrentSchool::class)->id())
                                     ->orderBy('start_date')
-                                    ->pluck('name');
+                                    ->get(['name', 'end_date']);
 
-                                return $periods->isEmpty()
-                                    ? 'El año elegido todavía no tiene períodos.'
-                                    : $periods->implode(', ');
+                                if ($periods->isEmpty()) {
+                                    return 'El año elegido todavía no tiene períodos.';
+                                }
+
+                                $ended = $periods->filter(fn (Semester $semester): bool => $semester->end_date->lt(today()));
+
+                                return $periods->pluck('name')->implode(', ')
+                                    .($ended->isEmpty() ? '' : '. Los períodos ya terminados ('.$ended->pluck('name')->implode(', ').') solo se configuran si todavía no tienen componentes; los que ya tienen se mantienen para no cambiar notas cerradas.');
                             })
                             ->columnSpanFull(),
                     ])->columns(2),
@@ -176,9 +181,10 @@ class ManageRubrics extends Page implements HasForms
                                     default => '100 % asignado',
                                 };
                             }),
-                        Forms\Components\TextInput::make('passing_grade')
+                        Forms\Components\Placeholder::make('passing_grade')
                             ->label('Nota de Aprobación')
-                            ->numeric()->minValue(0)->maxValue(100)->required(),
+                            ->content(fn (): string => rtrim(rtrim(number_format(app(PassingGrade::class)->forSchool(app(CurrentSchool::class)->id()), 2), '0'), '.')
+                                .' — la define la administración en Configuración del Centro.'),
                         Forms\Components\Placeholder::make('inactive_components')
                             ->label('Componentes con peso cero')
                             ->content(fn (Get $get): string => collect(self::COMPONENTS)
@@ -196,7 +202,6 @@ class ManageRubrics extends Page implements HasForms
         foreach (array_keys(self::COMPONENTS) as $field) {
             $set($field, 0);
         }
-        $set('passing_grade', 70);
 
         $courseIds = $get('section_course_ids') ?? [];
         $academicYearId = $get('academic_year_id');
@@ -238,8 +243,6 @@ class ManageRubrics extends Page implements HasForms
                 $set($field, $existing[$rubricName]->is_active ? (float) $existing[$rubricName]->percentage : 0);
             }
         }
-
-        $set('passing_grade', (float) $existing->first()->passing_grade);
     }
 
     public function save(): void
@@ -277,12 +280,14 @@ class ManageRubrics extends Page implements HasForms
         }
 
         $schoolId = app(CurrentSchool::class)->id();
-        $passingGrade = (float) $data['passing_grade'];
+        $passingGrade = app(PassingGrade::class)->forSchool($schoolId);
         $teacherId = Auth::id();
 
-        $semesterIds = Semester::where('academic_year_id', $academicYearId)
+        $semesters = Semester::where('academic_year_id', $academicYearId)
             ->where('school_id', $schoolId)
-            ->pluck('id');
+            ->get(['id', 'end_date']);
+        $semesterIds = $semesters->pluck('id');
+        $endedSemesterIds = $semesters->filter(fn (Semester $semester): bool => $semester->end_date->lt(today()))->pluck('id')->all();
 
         if ($semesterIds->isEmpty()) {
             Notification::make()
@@ -295,8 +300,9 @@ class ManageRubrics extends Page implements HasForms
         }
 
         $savedSections = 0;
+        $keptSemesters = 0;
 
-        DB::transaction(function () use ($courseIds, $semesterIds, $subjectName, $components, $passingGrade, $schoolId, $teacherId, &$savedSections) {
+        DB::transaction(function () use ($courseIds, $semesterIds, $endedSemesterIds, $subjectName, $components, $passingGrade, $schoolId, $teacherId, &$savedSections, &$keptSemesters) {
             foreach ($courseIds as $courseId) {
                 $courseId = (int) $courseId;
 
@@ -311,6 +317,15 @@ class ManageRubrics extends Page implements HasForms
                 }
 
                 foreach ($semesterIds as $semesterId) {
+                    // A semester that already ended keeps the components its
+                    // grades were given with; it's only set up if it has none.
+                    if (in_array($semesterId, $endedSemesterIds, true)
+                        && EvaluationRubric::where('course_id', $courseId)->where('semester_id', $semesterId)->where('subject_id', $subject->id)->exists()) {
+                        $keptSemesters++;
+
+                        continue;
+                    }
+
                     $sortOrder = 0;
                     foreach ($components as $name => $percentage) {
                         $identity = [
@@ -352,7 +367,8 @@ class ManageRubrics extends Page implements HasForms
         Notification::make()
             ->success()
             ->title('Componentes guardados')
-            ->body("Se guardaron los componentes de calificación para {$savedSections} sección(es).")
+            ->body("Se guardaron los componentes de calificación para {$savedSections} sección(es)."
+                .($keptSemesters > 0 ? ' Los períodos ya terminados que tenían componentes no se modificaron.' : ''))
             ->send();
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PassingGrade;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -21,7 +22,17 @@ class SchoolSettings extends Model
         'assistant_director_name',
         'phone',
         'email',
+        'passing_grade',
     ];
+
+    protected $casts = [
+        'passing_grade' => 'decimal:2',
+    ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn (SchoolSettings $settings) => app(PassingGrade::class)->forget($settings->school_id));
+    }
 
     public function school(): BelongsTo
     {

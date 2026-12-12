@@ -49,7 +49,7 @@ class TakeAttendance extends Page
 
     public array $rowErrors = [];
 
-    public array $netTardias = [];  // [studentId] => tardías injustificadas netas acumuladas
+    public array $netTardias = [];  // [studentId] => tardías injustificadas acumuladas en el semestre
 
     // ── Select options ─────────────────────────────────────────
     public array $subjectOptions = [];
@@ -385,9 +385,12 @@ class TakeAttendance extends Page
 
         $d = $this->records[$studentId];
 
-        return max(0, $this->lessons
-            - (int) ($d['ausencia_injustificada'] ?? 0)
-            - (int) ($d['escape'] ?? 0));
+        return AttendanceRecord::presentLessons(
+            $this->lessons,
+            (int) ($d['ausencia_injustificada'] ?? 0),
+            (int) ($d['ausencia_justificada'] ?? 0),
+            (int) ($d['escape'] ?? 0),
+        );
     }
 
     private function setAllFieldStatus(int $studentId, string $status): void
@@ -409,16 +412,16 @@ class TakeAttendance extends Page
         };
     }
 
-    /** Tardías injustificadas netas acumuladas (incluye todos los registros del semestre) */
+    /** Tardías injustificadas acumuladas en el semestre (las justificadas no restan) */
     public function getNetTardias(int $studentId): int
     {
         return $this->netTardias[$studentId] ?? 0;
     }
 
-    /** Ausencias generadas por tardías (cada 3 netas = 1 AI) */
+    /** Ausencias generadas por tardías (cada 3 TI = 1 AI) */
     public function getAusenciasGeneradas(int $studentId): int
     {
-        return (int) floor($this->getNetTardias($studentId) / 3);
+        return AttendanceRecord::absencesFromTardies($this->getNetTardias($studentId));
     }
 
     /** Guarda todos los estudiantes de la lista de una vez */

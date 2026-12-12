@@ -16,6 +16,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -24,8 +25,18 @@ class ZeroPercentComponentTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
     public function test_disabling_and_reactivating_a_rubric_preserves_grades_and_scores(): void
     {
+        // Inside the semester: components of semesters that already ended are kept as they are.
+        Carbon::setTestNow('2026-04-15 10:00:00');
+
         Role::firstOrCreate(['name' => 'teacher', 'guard_name' => 'web']);
 
         $school = School::factory()->create();
