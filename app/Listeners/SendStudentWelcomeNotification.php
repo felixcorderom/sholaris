@@ -3,38 +3,21 @@
 namespace App\Listeners;
 
 use App\Events\StudentCreated;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
 
-class SendStudentWelcomeNotification implements ShouldQueue
+/**
+ * Records that a student was created. It only writes to the log, so it runs
+ * synchronously: queueing it would add a job per student for one line.
+ * Personal data (the student's name) is left out of the log on purpose.
+ */
+class SendStudentWelcomeNotification
 {
-    use InteractsWithQueue;
-
-    /**
-     * Create the event listener.
-     */
-    public function __construct()
-    {
-        //
-    }
-
-    /**
-     * Handle the event.
-     */
     public function handle(StudentCreated $event): void
     {
-        $student = $event->student;
-
-        // Log the student creation
         Log::info('Nuevo estudiante registrado', [
-            'student_id' => $student->id,
-            'name' => $student->first_name.' '.$student->last_name,
-            'school_id' => $student->school_id,
-            'course_id' => $student->course_id,
+            'student_id' => $event->student->id,
+            'school_id' => $event->student->school_id,
+            'course_id' => $event->student->course_id,
         ]);
-
-        // Future: Send email to parent
-        // Mail::to($student->parent_email)->send(new StudentWelcomeEmail($student));
     }
 }
