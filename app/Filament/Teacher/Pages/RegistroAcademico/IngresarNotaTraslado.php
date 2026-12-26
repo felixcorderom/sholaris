@@ -2,16 +2,8 @@
 
 namespace App\Filament\Teacher\Pages\RegistroAcademico;
 
-use Filament\Pages\Page;
-
-class IngresarNotaTraslado extends Page
+class IngresarNotaTraslado extends ComingSoonPage
 {
-    protected static bool $shouldRegisterNavigation = false;
-
-    protected static string $view = 'filament.pages.coming-soon';
-
-    protected static ?string $navigationGroup = 'Registro Académico';
-
     protected static ?string $navigationIcon = 'heroicon-o-arrows-right-left';
 
     protected static ?string $navigationLabel = 'Ingresar Nota por Traslado o Ajustar Nota Final';

@@ -21,7 +21,6 @@ use App\Support\PassingGrade;
 use Filament\Http\Responses\Auth\Contracts\LoginResponse as LoginResponseContract;
 use Filament\Notifications\Notification;
 use Filament\Support\Facades\FilamentIcon;
-use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Permission\PermissionServiceProvider;
 use Throwable;
@@ -40,8 +39,6 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Paginator::useBootstrap();
-
         FilamentIcon::register([
             'panels::sidebar.expand-button' => view('filament.sidebar-expand-icon'),
         ]);

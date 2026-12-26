@@ -1,9 +1,9 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "scholaris/scholaris",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "Scholaris: registro académico y asistencia para centros educativos.",
+    "keywords": ["scholaris", "registro académico", "asistencia", "laravel", "filament"],
     "license": "MIT",
     "require": {
         "php": "^8.3",

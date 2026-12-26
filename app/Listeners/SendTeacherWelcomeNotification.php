@@ -3,38 +3,20 @@
 namespace App\Listeners;
 
 use App\Events\TeacherCreated;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
 
-class SendTeacherWelcomeNotification implements ShouldQueue
+/**
+ * Records that a teacher account was created. It only writes to the log, so it
+ * runs synchronously: queueing it would add a job per teacher for one line.
+ * Personal data (name, email) is left out of the log on purpose.
+ */
+class SendTeacherWelcomeNotification
 {
-    use InteractsWithQueue;
-
-    /**
-     * Create the event listener.
-     */
-    public function __construct()
-    {
-        //
-    }
-
-    /**
-     * Handle the event.
-     */
     public function handle(TeacherCreated $event): void
     {
-        $teacher = $event->teacher;
-
-        // Log the teacher creation
-        Log::info('Nuevo profesor registrado', [
-            'teacher_id' => $teacher->id,
-            'name' => $teacher->name,
-            'email' => $teacher->email,
-            'school_id' => $teacher->school_id,
+        Log::info('Nuevo docente registrado', [
+            'teacher_id' => $event->teacher->id,
+            'school_id' => $event->teacher->school_id,
         ]);
-
-        // Future: Send welcome email to teacher
-        // Mail::to($teacher->email)->send(new TeacherWelcomeEmail($teacher));
     }
 }
