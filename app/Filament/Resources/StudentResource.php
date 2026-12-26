@@ -181,7 +181,8 @@ class StudentResource extends Resource
             ->headerActions([
                 ImportAction::make()
                     ->label('Importar desde Excel')
-                    ->importer(StudentImporter::class),
+                    ->importer(StudentImporter::class)
+                    ->options(fn () => ['school_id' => app(CurrentSchool::class)->requireId()]),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

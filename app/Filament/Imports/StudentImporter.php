@@ -4,7 +4,6 @@ namespace App\Filament\Imports;
 
 use App\Models\Course;
 use App\Models\Student;
-use App\Support\CurrentSchool;
 use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
@@ -40,9 +39,9 @@ class StudentImporter extends Importer
 
             ImportColumn::make('course_id')
                 ->label('Sección (nombre exacto)')
-                ->fillRecordUsing(function (Student $record, string $state): void {
+                ->fillRecordUsing(function (Student $record, string $state, array $options): void {
                     $course = Course::where('name', trim($state))
-                        ->where('school_id', app(CurrentSchool::class)->id())
+                        ->where('school_id', static::schoolIdFrom($options))
                         ->first();
                     $record->course_id = $course?->id;
                 }),
@@ -56,7 +55,22 @@ class StudentImporter extends Importer
 
     protected function beforeSave(): void
     {
-        $this->record->school_id = app(CurrentSchool::class)->id();
+        $this->record->school_id = static::schoolIdFrom($this->options);
+    }
+
+    /**
+     * The school is fixed when the import starts (StudentResource passes it in
+     * the options), because a queued job has no session to read it from.
+     */
+    public static function schoolIdFrom(array $options): int
+    {
+        $schoolId = (int) ($options['school_id'] ?? 0);
+
+        if (! $schoolId) {
+            throw new \RuntimeException('La importación de estudiantes no indica el centro educativo.');
+        }
+
+        return $schoolId;
     }
 
     public static function getCompletedNotificationBody(Import $import): string

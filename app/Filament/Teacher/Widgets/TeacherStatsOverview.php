@@ -7,6 +7,7 @@ use App\Models\Grade;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Support\CurrentSchool;
+use App\Support\StatsCache;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,7 @@ class TeacherStatsOverview extends BaseWidget
     {
         $teacher = Auth::user();
         $schoolId = app(CurrentSchool::class)->id();
-        $cacheKey = 'teacher_stats_'.$teacher->id.'_'.$schoolId;
+        $cacheKey = StatsCache::teacherKey($teacher->id, $schoolId);
 
         $stats = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($teacher, $schoolId) {
             $courseIds = \DB::table('course_user')

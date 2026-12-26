@@ -8,18 +8,58 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
+/**
+ * Resolves the active school. Results are remembered for the rest of the
+ * request (policies and scopes ask many times): keyed by user, X-School-ID
+ * header and session value, so a different user or school is never served
+ * from another's answer. The binding is scoped, so Octane and queue workers
+ * start every request/job empty.
+ */
 class CurrentSchool
 {
+    /** @var array<string, ?int> */
+    private array $resolved = [];
+
+    /** @var array<string, bool> */
+    private array $access = [];
+
+    /** @var array<int, ?School> */
+    private array $schools = [];
+
     public function id(): ?int
     {
-        return $this->resolveFor(Auth::user());
+        $user = Auth::user();
+
+        if (! $user) {
+            return null;
+        }
+
+        $key = implode('|', [
+            $user->getKey(),
+            request()->header('X-School-ID'),
+            request()->hasSession() ? session('active_school_id') : '',
+        ]);
+
+        if (! array_key_exists($key, $this->resolved)) {
+            $this->resolved[$key] = $this->resolveFor($user);
+        }
+
+        return $this->resolved[$key];
     }
 
     public function school(): ?School
     {
         $id = $this->id();
 
-        return $id ? School::find($id) : null;
+        if (! $id) {
+            return null;
+        }
+
+        if (! array_key_exists($id, $this->schools)) {
+            $this->schools[$id] = School::find($id);
+        }
+
+        return $this->schools[$id];
     }
 
     public function requireId(): int
@@ -52,13 +92,24 @@ class CurrentSchool
         }
 
         session(['active_school_id' => $schoolId]);
+        $this->flush();
+    }
+
+    /** Forgets everything remembered (e.g. after a user's schools change). */
+    public function flush(): void
+    {
+        $this->resolved = [];
+        $this->access = [];
+        $this->schools = [];
     }
 
     public function userCanAccess(User $user, int $schoolId): bool
     {
-        return $user->isSuperAdmin()
-            || $user->school_id === $schoolId
-            || $user->schools()->whereKey($schoolId)->exists();
+        if ($user->isSuperAdmin() || $user->school_id === $schoolId) {
+            return true;
+        }
+
+        return $this->access[$user->getKey().':'.$schoolId] ??= $user->schools()->whereKey($schoolId)->exists();
     }
 
     private function resolveFor(?User $user): ?int

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Events\TeacherCreated;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TeacherResource;
+use App\Models\Course;
+use App\Models\Subject;
 use App\Models\User;
 use App\Support\CurrentSchool;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,8 +27,9 @@ class TeacherController extends Controller
         if ($request->has('search')) {
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+                // ilike: Postgres' like is case-sensitive.
+                $q->where('name', 'ilike', "%{$search}%")
+                    ->orWhere('email', 'ilike', "%{$search}%");
             });
         }
 
@@ -57,7 +60,8 @@ class TeacherController extends Controller
             // id_number is the login username, so a teacher created without it could never sign in.
             'id_number' => ['required', 'string', 'max:50', Rule::unique('users', 'id_number')],
             'phone' => 'nullable|string|max:20|regex:/^[\+]?[\d\s\-\(\)]{7,20}$/',
-            'password' => 'required|string|min:8',
+            // Same policy as `php artisan create-admin`.
+            'password' => 'required|string|min:12|max:72',
         ]);
 
         $validated['school_id'] = app(CurrentSchool::class)->requireId();
@@ -106,9 +110,39 @@ class TeacherController extends Controller
         $schoolId = app(CurrentSchool::class)->requireId();
         abort_unless($this->teachersInSchool($schoolId)->whereKey($teacher->id)->exists(), 403);
 
-        $teacher->delete();
+        // A teacher who also works at another school is only unlinked from
+        // this one; the account is deleted only when this is its last school.
+        $otherSchoolIds = $teacher->schools()->whereKeyNot($schoolId)->pluck('schools.id')
+            ->when($teacher->school_id && $teacher->school_id !== $schoolId, fn ($ids) => $ids->push($teacher->school_id))
+            ->unique()
+            ->values();
 
-        return response()->json(['message' => 'Teacher deleted successfully']);
+        if ($otherSchoolIds->isEmpty()) {
+            $teacher->delete();
+
+            return response()->json(['message' => 'Teacher deleted successfully']);
+        }
+
+        DB::transaction(function () use ($teacher, $schoolId, $otherSchoolIds) {
+            $teacher->schools()->detach($schoolId);
+
+            // Leave this school's subjects unassigned; SubjectObserver drops
+            // the matching course_user rows.
+            Subject::where('school_id', $schoolId)->where('teacher_id', $teacher->id)
+                ->get()
+                ->each(fn (Subject $subject) => $subject->update(['teacher_id' => null]));
+
+            DB::table('course_user')
+                ->where('user_id', $teacher->id)
+                ->whereIn('course_id', Course::where('school_id', $schoolId)->select('id'))
+                ->delete();
+
+            if ($teacher->school_id === $schoolId) {
+                $teacher->update(['school_id' => $otherSchoolIds->first()]);
+            }
+        });
+
+        return response()->json(['message' => 'Teacher removed from this school']);
     }
 
     private function teachersInSchool(int $schoolId): Builder
