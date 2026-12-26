@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\School;
 use App\Models\Subject;
 use App\Models\User;
+use App\Support\StatsCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Spatie\Permission\Models\Role;
@@ -28,13 +29,13 @@ class SubjectStatsCacheTest extends TestCase
             'name' => 'Matemáticas',
         ]);
 
-        $cacheKey = 'teacher_stats_'.$teacher->id.'_'.$school->id;
+        $cacheKey = StatsCache::teacherKey($teacher->id, $school->id);
 
         // Simulate the widget having cached a stale count of 1.
         Cache::put($cacheKey, ['subjects' => 1, 'courses' => 0, 'students' => 0, 'grades' => 0], now()->addMinutes(5));
 
         $subject->delete();
 
-        $this->assertFalse(Cache::has($cacheKey), 'Expected the teacher stats cache to be invalidated after deleting a subject.');
+        $this->assertFalse(Cache::has(StatsCache::teacherKey($teacher->id, $school->id)), 'Expected the teacher stats cache to be invalidated after deleting a subject.');
     }
 }

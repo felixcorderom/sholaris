@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\StudentResource;
 use App\Models\Student;
 use App\Support\CurrentSchool;
 use Illuminate\Http\JsonResponse;
@@ -31,12 +32,15 @@ class StudentController extends Controller
         if ($request->has('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%");
+                // ilike: Postgres' like is case-sensitive.
+                $q->where('first_name', 'ilike', "%{$search}%")
+                    ->orWhere('last_name', 'ilike', "%{$search}%");
             });
         }
 
-        $students = $query->paginate(min($request->integer('per_page', 15), 100));
+        $students = $query->orderBy('id')
+            ->paginate(max(1, min($request->integer('per_page', 15), 100)))
+            ->through(fn (Student $student) => StudentResource::make($student)->resolve($request));
 
         return response()->json(['data' => $students]);
     }
@@ -48,7 +52,7 @@ class StudentController extends Controller
 
         $student->load(['course' => fn ($query) => $query->where('school_id', $student->school_id)]);
 
-        return response()->json(['data' => $student]);
+        return StudentResource::make($student)->response();
     }
 
     public function store(Request $request): JsonResponse
@@ -72,7 +76,7 @@ class StudentController extends Controller
 
         $student = Student::create($validated);
 
-        return response()->json(['data' => $student], 201);
+        return StudentResource::make($student)->response()->setStatusCode(201);
     }
 
     public function update(Request $request, Student $student): JsonResponse
@@ -95,7 +99,7 @@ class StudentController extends Controller
 
         $student->update($validated);
 
-        return response()->json(['data' => $student]);
+        return StudentResource::make($student)->response();
     }
 
     public function destroy(Student $student): JsonResponse

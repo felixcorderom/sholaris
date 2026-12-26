@@ -56,6 +56,9 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            // Health data (Ley 8968): stored encrypted with the APP_KEY.
+            'diseases' => 'encrypted',
+            'treatment' => 'encrypted',
         ];
     }
 

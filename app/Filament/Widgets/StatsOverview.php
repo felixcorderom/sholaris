@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
 use App\Support\CurrentSchool;
+use App\Support\StatsCache;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
@@ -24,7 +25,7 @@ class StatsOverview extends BaseWidget
     protected function getStats(): array
     {
         $schoolId = app(CurrentSchool::class)->id();
-        $cacheKey = 'stats_overview_'.($schoolId ?? 'global');
+        $cacheKey = StatsCache::adminKey($schoolId);
 
         $stats = Cache::remember($cacheKey, now()->addMinutes(5), function () use ($schoolId) {
             $base = fn ($model) => $schoolId

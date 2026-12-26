@@ -34,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->register(PermissionServiceProvider::class);
         $this->app->bind(LoginResponseContract::class, LoginResponse::class);
-        $this->app->singleton(CurrentSchool::class);
+        $this->app->scoped(CurrentSchool::class);
         $this->app->scoped(PassingGrade::class);
     }
 
